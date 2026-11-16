@@ -1,0 +1,16 @@
+services:
+  db:
+    image: postgres:16-alpine
+    container_name: teamflow-db
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: postgres
+      POSTGRES_DB: teamflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - teamflow-data:/var/lib/postgresql/data
+
+volumes:
+  teamflow-data:
