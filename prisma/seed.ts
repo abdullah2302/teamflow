@@ -9,6 +9,10 @@ const connectionString = process.env.DATABASE_URL;
 if (!connectionString)
   throw new Error("DATABASE_URL is not set. Copy .env.example to .env");
 
+// Optional: SEED_OWNER_EMAIL=you@example.com makes you the Owner of all demo teams.
+// Sign up with that email (and confirm it) and the teams appear in your account.
+const ownerEmail = process.env.SEED_OWNER_EMAIL?.trim().toLowerCase();
+
 const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
 
 type Status = "TODO" | "IN_PROGRESS" | "REVIEW" | "DONE";
@@ -263,7 +267,8 @@ async function main() {
     counts.workspaces++;
 
     const members: Awaited<ReturnType<typeof prisma.member.create>>[] = [];
-    for (const [name, email, role] of w.members) {
+    for (const [name, memberEmail, role] of w.members) {
+      const email = role === "OWNER" && ownerEmail ? ownerEmail : memberEmail;
       members.push(
         await prisma.member.create({
           data: { workspaceId: workspace.id, name, email, role },

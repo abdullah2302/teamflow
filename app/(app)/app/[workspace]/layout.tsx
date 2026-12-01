@@ -1,9 +1,9 @@
 import { cookies } from "next/headers";
-import { notFound } from "next/navigation";
 import type { ReactNode } from "react";
 
 import { DashboardShell } from "@/features/dashboard/components/DashboardShell";
-import { getWorkspace, listWorkspaces } from "@/features/workspaces/data";
+import { listWorkspaces } from "@/features/workspaces/data";
+import { requireMember } from "@/lib/auth";
 
 interface WorkspaceLayoutProps {
   children: ReactNode;
@@ -16,20 +16,22 @@ export default async function WorkspaceLayout({
 }: WorkspaceLayoutProps) {
   const { workspace: slug } = await params;
 
-  // Independent work starts together: no waterfall inside the layout.
-  const [workspace, workspaces, cookieStore] = await Promise.all([
-    getWorkspace(slug),
-    listWorkspaces(),
+  // Signed out -> /login. Not a member of this team -> branded 404.
+  const access = await requireMember(slug);
+
+  const [workspaces, cookieStore] = await Promise.all([
+    listWorkspaces(access.user.id),
     cookies(),
   ]);
-
-  // Invalid slug: handled by app/(app)/app/not-found.tsx (branded 404, no shell).
-  if (!workspace) notFound();
-
   const theme = cookieStore.get("theme")?.value === "dark" ? "dark" : "light";
 
   return (
-    <DashboardShell workspace={workspace} workspaces={workspaces} theme={theme}>
+    <DashboardShell
+      workspace={access.workspace}
+      workspaces={workspaces}
+      theme={theme}
+      user={{ name: access.user.name, email: access.user.email }}
+    >
       {children}
     </DashboardShell>
   );

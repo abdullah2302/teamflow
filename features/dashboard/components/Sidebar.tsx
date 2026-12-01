@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 
+import { LogoutButton } from "@/features/auth/components/LogoutButton";
 import { getNavItems, isItemActive } from "@/features/dashboard/nav";
 import { cn } from "@/lib/cn";
 
@@ -81,12 +82,7 @@ export function Sidebar({
         </Link>
       </div>
 
-      <Link
-        href="/login"
-        className="mx-4 mb-4 rounded-xl px-3.5 py-2.5 text-sm font-medium text-white/60 hover:bg-white/10 hover:text-white"
-      >
-        Log out
-      </Link>
+      <LogoutButton className="mx-4 mb-4 w-[calc(100%-2rem)] rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-white/60 hover:bg-white/10 hover:text-white" />
     </aside>
   );
 }

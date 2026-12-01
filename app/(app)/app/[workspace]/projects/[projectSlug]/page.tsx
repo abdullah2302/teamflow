@@ -3,6 +3,8 @@ import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
 
+import { deleteProject } from "@/features/projects/actions";
+import { AddTaskForm } from "@/features/projects/components/AddTaskForm";
 import { ProjectStatsPanel } from "@/features/projects/components/ProjectStatsPanel";
 import { StatsSkeleton } from "@/features/projects/components/StatsSkeleton";
 import { TaskBoard } from "@/features/projects/components/TaskBoard";
@@ -12,7 +14,9 @@ import {
   getProjectTasks,
 } from "@/features/projects/queries";
 import { progressOf, projectStatusLabel } from "@/features/projects/types";
+import { getMembers } from "@/features/workspaces/data";
 import { createQueryLog } from "@/lib/timing";
+import { requireMember } from "@/lib/auth";
 
 interface PageProps {
   params: Promise<{ workspace: string; projectSlug: string }>;
@@ -22,6 +26,7 @@ export const metadata: Metadata = { title: "Project" };
 
 export default async function ProjectPage({ params }: PageProps) {
   const { workspace, projectSlug } = await params;
+  await requireMember(workspace);
 
   // Demo: this slug always fails so you can see the route-level error boundary.
   if (projectSlug === "crash") {
@@ -36,10 +41,11 @@ export default async function ProjectPage({ params }: PageProps) {
   );
   statsPromise.catch(() => undefined);
 
-  // 2) the two blocking queries run in parallel
-  const [project, tasks] = await Promise.all([
+  // 2) the blocking queries run in parallel
+  const [project, tasks, members] = await Promise.all([
     log.run("project", () => getProject(workspace, projectSlug)),
     log.run("tasks + assignees", () => getProjectTasks(workspace, projectSlug)),
+    log.run("team members", () => getMembers(workspace)),
   ]);
   log.summary("blocking queries");
 
@@ -110,8 +116,32 @@ export default async function ProjectPage({ params }: PageProps) {
 
       <h2 className="font-display mt-10 text-2xl font-extrabold">Tasks</h2>
       <div className="mt-4">
-        <TaskBoard tasks={tasks} />
+        <AddTaskForm
+          workspace={workspace}
+          projectSlug={project.slug}
+          members={members.map((m) => ({ id: m.id, name: m.name }))}
+        />
       </div>
+      <div className="mt-6">
+        <TaskBoard tasks={tasks} workspace={workspace} projectSlug={project.slug} />
+      </div>
+
+      <details className="border-edge mt-12 max-w-xl rounded-2xl border-2 border-dashed p-5">
+        <summary className="font-display cursor-pointer text-lg font-bold">
+          Danger zone
+        </summary>
+        <p className="text-ink-soft mt-2 text-sm">
+          Deleting this project also deletes all of its tasks. This cannot be undone.
+        </p>
+        <form action={deleteProject.bind(null, workspace, project.slug)} className="mt-4">
+          <button
+            type="submit"
+            className="rounded-full border-2 border-red-500 px-5 py-2 text-sm font-bold text-red-500 hover:bg-red-500 hover:text-white"
+          >
+            Yes, delete this project
+          </button>
+        </form>
+      </details>
     </div>
   );
 }

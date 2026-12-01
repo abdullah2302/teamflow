@@ -12,6 +12,7 @@ interface DashboardShellProps {
   workspace: Workspace;
   workspaces: Workspace[];
   theme: Theme;
+  user: { name: string; email: string };
   children: ReactNode;
 }
 
@@ -19,6 +20,7 @@ export function DashboardShell({
   workspace,
   workspaces,
   theme,
+  user,
   children,
 }: DashboardShellProps) {
   return (
@@ -29,7 +31,7 @@ export function DashboardShell({
     >
       <Sidebar workspace={workspace.slug} workspaceName={workspace.name} />
       <div className="flex min-h-screen flex-col">
-        <TopBar workspace={workspace} workspaces={workspaces} theme={theme} />
+        <TopBar workspace={workspace} workspaces={workspaces} theme={theme} user={user} />
         <main className="bg-grid flex-1 px-5 pt-8 pb-28 lg:px-8 lg:pb-12">
           {children}
         </main>

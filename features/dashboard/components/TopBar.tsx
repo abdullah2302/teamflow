@@ -1,5 +1,6 @@
 import Link from "next/link";
 
+import { LogoutButton } from "@/features/auth/components/LogoutButton";
 import { getNavItems } from "@/features/dashboard/nav";
 import type { Workspace } from "@/features/workspaces/data";
 
@@ -12,9 +13,10 @@ interface TopBarProps {
   workspace: Workspace;
   workspaces: Workspace[];
   theme: Theme;
+  user: { name: string; email: string };
 }
 
-export function TopBar({ workspace, workspaces, theme }: TopBarProps) {
+export function TopBar({ workspace, workspaces, theme, user }: TopBarProps) {
   const commands: CommandItem[] = [
     ...getNavItems(workspace.slug).map((item) => ({
       id: item.href,
@@ -22,13 +24,20 @@ export function TopBar({ workspace, workspaces, theme }: TopBarProps) {
       href: item.href,
       group: "Navigate",
     })),
+    {
+      id: "new-project",
+      label: "Create a project",
+      href: `/app/${workspace.slug}/projects/new`,
+      group: "Create",
+    },
+    { id: "new-team", label: "Create a team", href: "/app/new", group: "Create" },
+    { id: "all-teams", label: "All teams", href: "/app", group: "Workspace" },
     ...workspaces.map((w) => ({
       id: `workspace-${w.slug}`,
       label: `Switch to ${w.name}`,
       href: `/app/${w.slug}`,
       group: "Workspace",
     })),
-    { id: "logout", label: "Log out", href: "/login", group: "Account" },
   ];
 
   return (
@@ -43,7 +52,7 @@ export function TopBar({ workspace, workspaces, theme }: TopBarProps) {
             <span className="bg-signal size-2.5 rounded-full" />
             <span className="max-w-28 truncate">{workspace.name}</span>
           </summary>
-          <ul className="sticker absolute right-0 mt-3 w-56 p-2 shadow-[3px_3px_0_0_var(--color-edge)]">
+          <ul className="sticker absolute right-0 mt-3 w-60 p-2 shadow-[3px_3px_0_0_var(--color-edge)]">
             {workspaces.map((w) => (
               <li key={w.slug}>
                 <Link
@@ -58,7 +67,36 @@ export function TopBar({ workspace, workspaces, theme }: TopBarProps) {
                 </Link>
               </li>
             ))}
+            <li className="border-line mt-1 border-t-2 pt-1">
+              <Link
+                href="/app/new"
+                className="hover:bg-lime hover:text-ink block rounded-lg px-3 py-2 text-sm font-bold"
+              >
+                + Create a team
+              </Link>
+              <Link
+                href="/app"
+                className="hover:bg-lime hover:text-ink block rounded-lg px-3 py-2 text-sm font-medium"
+              >
+                All teams
+              </Link>
+            </li>
           </ul>
+        </details>
+        <details className="relative">
+          <summary
+            aria-label="Account menu"
+            className="border-edge bg-lime font-display text-ink grid size-10 cursor-pointer list-none place-items-center rounded-full border-2 text-sm font-extrabold"
+          >
+            {user.name.charAt(0).toUpperCase()}
+          </summary>
+          <div className="sticker absolute right-0 mt-3 w-64 p-2 shadow-[3px_3px_0_0_var(--color-edge)]">
+            <p className="truncate px-3 pt-2 text-sm font-bold">{user.name}</p>
+            <p className="text-ink-soft truncate px-3 pb-2 text-xs">{user.email}</p>
+            <div className="border-line border-t-2 pt-1">
+              <LogoutButton className="hover:bg-lime hover:text-ink w-full rounded-lg px-3 py-2 text-left text-sm font-bold" />
+            </div>
+          </div>
         </details>
       </div>
     </header>

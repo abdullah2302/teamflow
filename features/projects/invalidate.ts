@@ -1,0 +1,30 @@
+import "server-only";
+
+import { revalidatePath } from "next/cache";
+
+import { cacheTags, invalidateTags } from "@/lib/cache";
+
+// What each kind of change must refresh. Nothing else is touched.
+
+/** A task was created, moved or deleted, or one project was edited or deleted. */
+export function invalidateProjectData(ws: string, project: string, reason: string): void {
+  invalidateTags(
+    [
+      cacheTags.project(ws, project), // that project's detail, tasks and stats
+      cacheTags.projects(ws), // list progress, list stats, member counts
+      cacheTags.activity(ws), // recent activity feed
+    ],
+    reason,
+  );
+  revalidatePath(`/p/${ws}/${project}`); // pre-rendered public copy
+}
+
+/** A project was created or deleted: the list changes, other projects do not. */
+export function invalidateProjectList(ws: string, reason: string): void {
+  invalidateTags([cacheTags.projects(ws)], reason);
+  revalidatePath("/p");
+}
+
+export function invalidateMembers(ws: string, reason: string): void {
+  invalidateTags([cacheTags.members(ws)], reason);
+}

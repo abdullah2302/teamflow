@@ -52,6 +52,7 @@ model Workspace {
 model Member {
   id          String     @id @default(cuid())
   workspaceId String
+  userId      String? // Supabase auth user id. Null = invited but has not signed up yet.
   name        String
   email       String
   role        MemberRole @default(MEMBER)
@@ -62,7 +63,9 @@ model Member {
   tasks         Task[]    @relation("TaskAssignee")
 
   @@unique([workspaceId, email])
+  @@unique([workspaceId, userId])
   @@index([workspaceId])
+  @@index([userId])
 }
 
 model Project {

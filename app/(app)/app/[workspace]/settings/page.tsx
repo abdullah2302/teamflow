@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 
-import { getWorkspace } from "@/features/workspaces/data";
+import { requireMember } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Settings" };
 
@@ -10,12 +10,13 @@ export default async function SettingsPage({
   params: Promise<{ workspace: string }>;
 }) {
   const { workspace: slug } = await params;
-  const workspace = await getWorkspace(slug);
+  const { workspace, member } = await requireMember(slug);
 
   const rows = [
-    { l: "Name", v: workspace?.name },
+    { l: "Name", v: workspace.name },
     { l: "Address", v: `/app/${slug}` },
-    { l: "Plan", v: workspace?.plan },
+    { l: "Plan", v: workspace.plan },
+    { l: "Your role", v: member.role.charAt(0) + member.role.slice(1).toLowerCase() },
   ];
 
   return (

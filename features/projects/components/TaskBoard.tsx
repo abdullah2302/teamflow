@@ -1,5 +1,6 @@
 import { cn } from "@/lib/cn";
 
+import { deleteTask, setTaskStatus } from "../actions";
 import {
   taskStatusLabel,
   taskStatusOrder,
@@ -13,11 +14,23 @@ const priorityStyle: Record<TaskPriority, string> = {
   LOW: "bg-paper text-ink-soft",
 };
 
-export function TaskBoard({ tasks }: { tasks: TaskItem[] }) {
+const moveButton =
+  "rounded-md border-2 border-edge px-2 py-0.5 text-xs font-bold transition-colors hover:bg-lime hover:text-ink";
+
+interface TaskBoardProps {
+  tasks: TaskItem[];
+  workspace: string;
+  projectSlug: string;
+}
+
+export function TaskBoard({ tasks, workspace, projectSlug }: TaskBoardProps) {
   return (
     <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
-      {taskStatusOrder.map((status) => {
+      {taskStatusOrder.map((status, index) => {
         const column = tasks.filter((t) => t.status === status);
+        const prev = taskStatusOrder[index - 1];
+        const next = taskStatusOrder[index + 1];
+
         return (
           <section
             key={status}
@@ -49,6 +62,60 @@ export function TaskBoard({ tasks }: { tasks: TaskItem[] }) {
                   <p className="text-ink-soft mt-2 text-xs font-medium">
                     {t.assignee ?? "Unassigned"}
                   </p>
+
+                  {/* Plain forms bound to Server Actions: they work even before JavaScript loads. */}
+                  <div className="border-line mt-3 flex items-center gap-1.5 border-t-2 pt-2">
+                    {prev && (
+                      <form
+                        action={setTaskStatus.bind(
+                          null,
+                          workspace,
+                          projectSlug,
+                          t.id,
+                          prev,
+                        )}
+                      >
+                        <button
+                          type="submit"
+                          className={moveButton}
+                          aria-label={`Move to ${taskStatusLabel[prev]}`}
+                        >
+                          ←
+                        </button>
+                      </form>
+                    )}
+                    {next && (
+                      <form
+                        action={setTaskStatus.bind(
+                          null,
+                          workspace,
+                          projectSlug,
+                          t.id,
+                          next,
+                        )}
+                      >
+                        <button
+                          type="submit"
+                          className={moveButton}
+                          aria-label={`Move to ${taskStatusLabel[next]}`}
+                        >
+                          →
+                        </button>
+                      </form>
+                    )}
+                    <form
+                      className="ml-auto"
+                      action={deleteTask.bind(null, workspace, projectSlug, t.id)}
+                    >
+                      <button
+                        type="submit"
+                        className={moveButton}
+                        aria-label="Delete task"
+                      >
+                        ✕
+                      </button>
+                    </form>
+                  </div>
                 </li>
               ))}
               {column.length === 0 && (

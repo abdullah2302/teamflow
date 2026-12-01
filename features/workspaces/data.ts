@@ -3,6 +3,7 @@ import "server-only";
 import { cache } from "react";
 
 import type { ProjectSummary } from "@/features/projects/types";
+import { cacheTags, cachedQuery } from "@/lib/cache";
 import { db } from "@/lib/db";
 import { isoDate, timeAgo } from "@/lib/format";
 
@@ -12,11 +13,19 @@ export interface Workspace {
   plan: "Starter" | "Team" | "Business";
 }
 
+export interface WorkspaceCard extends Workspace {
+  members: number;
+  projects: number;
+  role: "Owner" | "Admin" | "Member";
+}
+
 export interface MemberItem {
   id: string;
   name: string;
   email: string;
   role: "Owner" | "Admin" | "Member";
+  /** false = invited, has not signed up yet */
+  joined: boolean;
   ownedProjects: number;
   openTasks: number;
 }
@@ -39,51 +48,74 @@ export interface OverviewStats {
 const planLabel = { STARTER: "Starter", TEAM: "Team", BUSINESS: "Business" } as const;
 const roleLabel = { OWNER: "Owner", ADMIN: "Admin", MEMBER: "Member" } as const;
 
-// React cache() = request memoization: the layout and the page can both call this
-// and only one query runs per request.
-export const getWorkspace = cache(
-  async (slug: string): Promise<Workspace | undefined> => {
-    const row = await db.workspace.findUnique({
-      where: { slug },
-      select: { slug: true, name: true, plan: true },
-    });
-    return row
-      ? { slug: row.slug, name: row.name, plan: planLabel[row.plan] }
-      : undefined;
-  },
-);
-
-export const listWorkspaces = cache(async (): Promise<Workspace[]> => {
+/** Only the teams this user belongs to. */
+export const listWorkspaces = cache(async (userId: string): Promise<Workspace[]> => {
   const rows = await db.workspace.findMany({
+    where: { members: { some: { userId } } },
     orderBy: { createdAt: "asc" },
     select: { slug: true, name: true, plan: true },
   });
   return rows.map((r) => ({ slug: r.slug, name: r.name, plan: planLabel[r.plan] }));
 });
 
-export async function getMembers(workspace: string): Promise<MemberItem[]> {
-  const rows = await db.member.findMany({
-    where: { workspace: { slug: workspace } },
+export async function getWorkspaceCards(userId: string): Promise<WorkspaceCard[]> {
+  const rows = await db.workspace.findMany({
+    where: { members: { some: { userId } } },
     orderBy: { createdAt: "asc" },
     select: {
-      id: true,
+      slug: true,
       name: true,
-      email: true,
-      role: true,
-      _count: {
-        select: { ownedProjects: true, tasks: { where: { status: { not: "DONE" } } } },
-      },
+      plan: true,
+      _count: { select: { members: true, projects: true } },
+      members: { where: { userId }, select: { role: true } },
     },
   });
   return rows.map((r) => ({
-    id: r.id,
+    slug: r.slug,
     name: r.name,
-    email: r.email,
-    role: roleLabel[r.role],
-    ownedProjects: r._count.ownedProjects,
-    openTasks: r._count.tasks,
+    plan: planLabel[r.plan],
+    members: r._count.members,
+    projects: r._count.projects,
+    role: roleLabel[r.members[0]?.role ?? "MEMBER"],
   }));
 }
+
+// Counts (owned projects, open tasks) change with projects and tasks, so this query also carries the
+// "projects" tag. Short lifetime because the "Invited -> joined" flip is not invalidated by tag.
+export const getMembers = cachedQuery({
+  name: "getMembers",
+  revalidate: 60,
+  tags: (workspace: string) => [
+    cacheTags.workspace(workspace),
+    cacheTags.members(workspace),
+    cacheTags.projects(workspace),
+  ],
+  run: async (workspace: string): Promise<MemberItem[]> => {
+    const rows = await db.member.findMany({
+      where: { workspace: { slug: workspace } },
+      orderBy: { createdAt: "asc" },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        userId: true,
+        _count: {
+          select: { ownedProjects: true, tasks: { where: { status: { not: "DONE" } } } },
+        },
+      },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      name: r.name,
+      email: r.email,
+      role: roleLabel[r.role],
+      joined: r.userId !== null,
+      ownedProjects: r._count.ownedProjects,
+      openTasks: r._count.tasks,
+    }));
+  },
+});
 
 const verbs = {
   TODO: "added",
@@ -92,27 +124,55 @@ const verbs = {
   DONE: "completed",
 } as const;
 
+interface ActivityRow {
+  id: string;
+  actor: string;
+  action: string;
+  target: string;
+  updatedAt: string; // ISO string: JSON-safe, so it can live in the cache
+}
+
+// Cache the DATA (timestamps), not the presentation ("12 min ago" would be wrong a minute later).
+const getActivityRows = cachedQuery({
+  name: "getActivityRows",
+  revalidate: 300,
+  tags: (workspace: string) => [
+    cacheTags.workspace(workspace),
+    cacheTags.activity(workspace),
+  ],
+  run: async (workspace: string): Promise<ActivityRow[]> => {
+    const rows = await db.task.findMany({
+      where: { project: { workspace: { slug: workspace } } },
+      orderBy: { updatedAt: "desc" },
+      take: 6,
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        updatedAt: true,
+        assignee: { select: { name: true } },
+        project: { select: { name: true } },
+      },
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      actor: r.assignee?.name ?? "Someone",
+      action: `${verbs[r.status]} “${r.title}” in`,
+      target: r.project.name,
+      updatedAt: r.updatedAt.toISOString(),
+    }));
+  },
+});
+
 export async function getActivity(workspace: string): Promise<Activity[]> {
-  const rows = await db.task.findMany({
-    where: { project: { workspace: { slug: workspace } } },
-    orderBy: { updatedAt: "desc" },
-    take: 6,
-    select: {
-      id: true,
-      title: true,
-      status: true,
-      updatedAt: true,
-      assignee: { select: { name: true } },
-      project: { select: { name: true } },
-    },
-  });
-  const now = new Date();
+  const rows = await getActivityRows(workspace);
+  const now = new Date(); // computed per request, outside the cache
   return rows.map((r) => ({
     id: r.id,
-    actor: r.assignee?.name ?? "Someone",
-    action: `${verbs[r.status]} “${r.title}” in`,
-    target: r.project.name,
-    time: timeAgo(r.updatedAt, now),
+    actor: r.actor,
+    action: r.action,
+    target: r.target,
+    time: timeAgo(new Date(r.updatedAt), now),
   }));
 }
 
