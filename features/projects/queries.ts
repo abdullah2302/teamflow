@@ -1,0 +1,276 @@
+import "server-only";
+
+import { cachedQuery, cacheTags } from "@/lib/cache";
+import { db } from "@/lib/db";
+import { isoDate } from "@/lib/format";
+import { simulateLatency } from "@/lib/timing";
+
+import {
+  progressOf,
+  type ProjectDetail,
+  type ProjectStatsData,
+  type ProjectSummary,
+  type PublicProject,
+  type TaskItem,
+  type WorkspaceStats,
+} from "./types";
+
+export const getProjects = cachedQuery({
+  name: "getProjects",
+  revalidate: 300,
+  tags: (workspace: string) => [
+    cacheTags.workspace(workspace),
+    cacheTags.projects(workspace),
+  ],
+  run: async (workspace: string): Promise<ProjectSummary[]> => {
+    // Two independent queries, started together.
+    const [projects, taskCounts] = await Promise.all([
+      db.project.findMany({
+        where: { workspace: { slug: workspace } },
+        orderBy: { createdAt: "asc" },
+        select: {
+          id: true,
+          slug: true,
+          name: true,
+          status: true,
+          dueDate: true,
+          isPublic: true,
+          owner: { select: { name: true } },
+        },
+      }),
+      db.task.groupBy({
+        by: ["projectId", "status"],
+        where: { project: { workspace: { slug: workspace } } },
+        _count: { _all: true },
+      }),
+    ]);
+
+    return projects.map((p) => {
+      const mine = taskCounts.filter((c) => c.projectId === p.id);
+      const total = mine.reduce((sum, c) => sum + c._count._all, 0);
+      const done = mine.find((c) => c.status === "DONE")?._count._all ?? 0;
+      return {
+        id: p.id,
+        slug: p.slug,
+        name: p.name,
+        status: p.status,
+        progress: progressOf(done, total),
+        owner: p.owner.name,
+        due: isoDate(p.dueDate),
+        isPublic: p.isPublic,
+        taskCount: total,
+      };
+    });
+  },
+});
+
+export const getProject = cachedQuery({
+  name: "getProject",
+  revalidate: 300,
+  tags: (workspace: string, slug: string) => [
+    cacheTags.workspace(workspace),
+    cacheTags.project(workspace, slug),
+  ],
+  run: async (workspace: string, slug: string): Promise<ProjectDetail | null> => {
+    const p = await db.project.findFirst({
+      where: { slug, workspace: { slug: workspace } },
+      select: {
+        id: true,
+        slug: true,
+        name: true,
+        description: true,
+        status: true,
+        isPublic: true,
+        dueDate: true,
+        owner: { select: { name: true } },
+      },
+    });
+    if (!p) return null;
+    return {
+      id: p.id,
+      slug: p.slug,
+      name: p.name,
+      description: p.description,
+      status: p.status,
+      isPublic: p.isPublic,
+      owner: p.owner.name,
+      due: isoDate(p.dueDate),
+    };
+  },
+});
+
+// Filters through the relation (project.slug + workspace.slug), so this query does not
+// need the project id from getProject() and both can run at the same time.
+export const getProjectTasks = cachedQuery({
+  name: "getProjectTasks",
+  revalidate: 300,
+  tags: (workspace: string, slug: string) => [
+    cacheTags.workspace(workspace),
+    cacheTags.project(workspace, slug),
+  ],
+  run: async (workspace: string, slug: string): Promise<TaskItem[]> => {
+    const rows = await db.task.findMany({
+      where: { project: { slug, workspace: { slug: workspace } } },
+      orderBy: [{ priority: "desc" }, { dueDate: "asc" }],
+      select: {
+        id: true,
+        title: true,
+        status: true,
+        priority: true,
+        dueDate: true,
+        assignee: { select: { name: true } },
+      },
+    });
+    return rows.map((t) => ({
+      id: t.id,
+      title: t.title,
+      status: t.status,
+      priority: t.priority,
+      assignee: t.assignee?.name ?? null,
+      due: isoDate(t.dueDate),
+    }));
+  },
+});
+
+// ---- "slow" widgets (streamed behind <Suspense>) ----
+
+export const getWorkspaceStats = cachedQuery({
+  name: "getWorkspaceStats",
+  revalidate: 60,
+  tags: (workspace: string) => [
+    cacheTags.workspace(workspace),
+    cacheTags.projects(workspace),
+  ],
+  run: async (workspace: string): Promise<WorkspaceStats> => {
+    const scope = { project: { workspace: { slug: workspace } } };
+    const [[projects, activeProjects, openTasks, overdueTasks, doneTasks, allTasks]] =
+      await Promise.all([
+        Promise.all([
+          db.project.count({ where: { workspace: { slug: workspace } } }),
+          db.project.count({
+            where: { workspace: { slug: workspace }, status: "ACTIVE" },
+          }),
+          db.task.count({ where: { ...scope, status: { not: "DONE" } } }),
+          db.task.count({
+            where: { ...scope, status: { not: "DONE" }, dueDate: { lt: new Date() } },
+          }),
+          db.task.count({ where: { ...scope, status: "DONE" } }),
+          db.task.count({ where: scope }),
+        ]),
+        simulateLatency(),
+      ]);
+
+    return {
+      projects,
+      activeProjects,
+      openTasks,
+      overdueTasks,
+      completionRate: progressOf(doneTasks, allTasks),
+    };
+  },
+});
+
+export const getProjectStats = cachedQuery({
+  name: "getProjectStats",
+  revalidate: 60,
+  tags: (workspace: string, slug: string) => [
+    cacheTags.workspace(workspace),
+    cacheTags.project(workspace, slug),
+  ],
+  run: async (workspace: string, slug: string): Promise<ProjectStatsData> => {
+    const scope = { project: { slug, workspace: { slug: workspace } } };
+    const [byStatus, overdue, members] = await Promise.all([
+      db.task.groupBy({ by: ["status"], where: scope, _count: { _all: true } }),
+      db.task.count({
+        where: { ...scope, status: { not: "DONE" }, dueDate: { lt: new Date() } },
+      }),
+      db.member.findMany({
+        where: { workspace: { slug: workspace } },
+        select: {
+          name: true,
+          _count: { select: { tasks: { where: { project: { slug } } } } },
+        },
+      }),
+      simulateLatency(),
+    ]);
+
+    const count = (status: string) =>
+      byStatus.find((s) => s.status === status)?._count._all ?? 0;
+    return {
+      total: byStatus.reduce((sum, s) => sum + s._count._all, 0),
+      done: count("DONE"),
+      inProgress: count("IN_PROGRESS"),
+      overdue,
+      workload: members
+        .map((m) => ({ name: m.name, tasks: m._count.tasks }))
+        .filter((m) => m.tasks > 0)
+        .sort((a, b) => b.tasks - a.tasks),
+    };
+  },
+});
+
+// ---- public (pre-rendered) projects ----
+
+export async function listPublicProjectParams(): Promise<
+  { workspace: string; project: string }[]
+> {
+  const rows = await db.project.findMany({
+    where: { isPublic: true },
+    select: { slug: true, workspace: { select: { slug: true } } },
+  });
+  return rows.map((r) => ({ workspace: r.workspace.slug, project: r.slug }));
+}
+
+export async function listPublicProjects() {
+  return db.project.findMany({
+    where: { isPublic: true },
+    orderBy: { createdAt: "asc" },
+    select: {
+      slug: true,
+      name: true,
+      description: true,
+      status: true,
+      workspace: { select: { slug: true, name: true } },
+    },
+  });
+}
+
+export async function getPublicProject(
+  workspace: string,
+  slug: string,
+): Promise<PublicProject | null> {
+  const p = await db.project.findFirst({
+    where: { slug, isPublic: true, workspace: { slug: workspace } },
+    select: {
+      id: true,
+      slug: true,
+      name: true,
+      description: true,
+      status: true,
+      isPublic: true,
+      dueDate: true,
+      owner: { select: { name: true } },
+      workspace: { select: { name: true, slug: true } },
+      tasks: {
+        orderBy: { createdAt: "asc" },
+        select: { id: true, title: true, status: true },
+      },
+    },
+  });
+  if (!p) return null;
+  const done = p.tasks.filter((t) => t.status === "DONE").length;
+  return {
+    id: p.id,
+    slug: p.slug,
+    name: p.name,
+    description: p.description,
+    status: p.status,
+    isPublic: p.isPublic,
+    owner: p.owner.name,
+    due: isoDate(p.dueDate),
+    workspaceName: p.workspace.name,
+    workspaceSlug: p.workspace.slug,
+    progress: progressOf(done, p.tasks.length),
+    tasks: p.tasks,
+  };
+}
