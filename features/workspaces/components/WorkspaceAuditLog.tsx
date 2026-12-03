@@ -2,8 +2,7 @@ import type { Activity } from "@/features/workspaces/data";
 
 export function WorkspaceAuditLog({ events }: { events: Activity[] }) {
   return (
-    <section className="sticker mt-8 p-5">
-      <h2 className="font-display text-xl font-extrabold">Workspace audit history</h2>
+    <section aria-label="Recent workspace audit events" className="sticker mt-8 p-5">
       {events.length > 0 ? (
         <ol className="divide-line mt-4 divide-y-2">
           {events.map((event) => (
