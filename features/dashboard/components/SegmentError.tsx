@@ -38,11 +38,9 @@ export function SegmentError({ error, reset }: SegmentErrorProps) {
         {error.message || "Something went wrong while loading this page."} The rest of
         your workspace is still working.
       </p>
-
       {error.digest && (
         <p className="text-ink-soft mt-3 font-mono text-xs">Error ID: {error.digest}</p>
       )}
-
       <div className="mt-6 flex flex-wrap justify-center gap-3">
         <button type="button" onClick={reset} className="btn-brand">
           Try again

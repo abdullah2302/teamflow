@@ -8,6 +8,8 @@ export const createWorkspaceSchema = z.object({
     .max(60, "Keep the team name under 60 characters"),
 });
 
+export const renameWorkspaceSchema = createWorkspaceSchema;
+
 export const addMemberSchema = z.object({
   name: z
     .string()
@@ -17,3 +19,5 @@ export const addMemberSchema = z.object({
   email: z.string().trim().toLowerCase().email("Enter a valid email address"),
   role: z.enum(["ADMIN", "MEMBER"]),
 });
+
+export const editMemberSchema = addMemberSchema;

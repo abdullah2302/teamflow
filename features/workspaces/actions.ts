@@ -6,10 +6,17 @@ import { Prisma } from "@/generated/prisma/client";
 import { requireMember, requireUser } from "@/lib/auth";
 import { db } from "@/lib/db";
 import { fieldErrors, formValues, type FormState } from "@/lib/form";
-import { invalidateMembers } from "@/features/projects/invalidate";
+import { invalidateMembers, invalidateWorkspace } from "@/features/projects/invalidate";
 import { slugify } from "@/lib/slug";
 
-import { addMemberSchema, createWorkspaceSchema } from "./schemas";
+import { logWorkspaceActivity } from "./audit";
+import { sendWorkspaceInvitationEmail } from "./invitation-email";
+import {
+  addMemberSchema,
+  createWorkspaceSchema,
+  editMemberSchema,
+  renameWorkspaceSchema,
+} from "./schemas";
 
 // "new" and "debug" are real routes under /app, so they cannot be team slugs.
 const RESERVED_SLUGS = new Set(["new", "debug"]);
@@ -66,6 +73,49 @@ export async function createWorkspace(
   redirect(`/app/${slug}`); // redirect() throws, so it must stay outside try/catch
 }
 
+export async function renameWorkspace(
+  workspaceSlug: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const access = await requireMember(workspaceSlug);
+  const values = formValues(formData);
+  if (!access.canManage) {
+    return {
+      status: "error",
+      message: "Only owners and admins can rename this workspace.",
+      values,
+    };
+  }
+
+  const parsed = renameWorkspaceSchema.safeParse(values);
+  if (!parsed.success)
+    return { status: "error", errors: fieldErrors(parsed.error), values };
+
+  try {
+    await db.workspace.update({
+      where: { id: access.workspace.id },
+      data: { name: parsed.data.name },
+    });
+  } catch (error) {
+    console.error("[renameWorkspace]", error);
+    return {
+      status: "error",
+      message: "Could not rename the workspace. Please try again.",
+      values,
+    };
+  }
+
+  await logWorkspaceActivity(
+    workspaceSlug,
+    access.user.name,
+    "renamed workspace",
+    `${access.workspace.name} to ${parsed.data.name}`,
+  );
+  invalidateWorkspace(workspaceSlug, "workspace renamed");
+  return { status: "success", message: "Workspace name updated." };
+}
+
 export async function addMember(
   workspaceSlug: string,
   _prev: FormState,
@@ -107,9 +157,357 @@ export async function addMember(
     };
   }
 
+  try {
+    await sendWorkspaceInvitationEmail(email, workspaceSlug);
+  } catch (error) {
+    console.error("[addMember] Invitation email failed", error);
+    await logWorkspaceActivity(
+      workspaceSlug,
+      access.user.name,
+      "created pending invitation, but email delivery failed",
+      `${name} (${email})`,
+    );
+    invalidateMembers(workspaceSlug, `invitation email failed: ${email}`);
+    return {
+      status: "error",
+      message: `The invitation was saved, but we couldn't email ${email}. Check Supabase email settings, then resend the invitation from the team list.`,
+      values,
+    };
+  }
+
+  await logWorkspaceActivity(
+    workspaceSlug,
+    access.user.name,
+    "invited member",
+    `${name} (${email})`,
+  );
   invalidateMembers(workspaceSlug, `member invited: ${email}`);
   return {
     status: "success",
-    message: `${name} was invited. They join automatically when they sign up or log in with ${email}.`,
+    message: `An invitation link was emailed to ${email}. They will join this workspace after opening the link.`,
   };
+}
+
+export async function resendInvitation(
+  workspaceSlug: string,
+  memberId: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const access = await requireMember(workspaceSlug);
+  const values = _prev.values ?? formValues(formData);
+  if (!access.canManage) {
+    return {
+      status: "error",
+      message: "Only owners and admins can resend invitations.",
+      values,
+    };
+  }
+
+  const member = await db.member.findFirst({
+    where: { id: memberId, workspaceId: access.workspace.id },
+    select: { name: true, email: true, userId: true },
+  });
+  if (!member || member.userId !== null) {
+    return {
+      status: "error",
+      message: "This invitation is no longer pending.",
+      values,
+    };
+  }
+
+  try {
+    await sendWorkspaceInvitationEmail(member.email, workspaceSlug);
+  } catch (error) {
+    console.error("[resendInvitation]", error);
+    return {
+      status: "error",
+      message: `We couldn't email ${member.email}. Check Supabase email settings and try again.`,
+      values,
+    };
+  }
+
+  await logWorkspaceActivity(
+    workspaceSlug,
+    access.user.name,
+    "resent invitation",
+    `${member.name} (${member.email})`,
+  );
+  invalidateMembers(workspaceSlug, `invitation resent: ${member.email}`);
+  return {
+    status: "success",
+    message: `A new invitation link was emailed to ${member.email}.`,
+  };
+}
+
+export async function editMember(
+  workspaceSlug: string,
+  memberId: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const access = await requireMember(workspaceSlug);
+  const submitted = formValues(formData);
+  const values = {
+    name: submitted[`name-${memberId}`] ?? "",
+    email: submitted[`email-${memberId}`] ?? "",
+    role: submitted[`role-${memberId}`] ?? "",
+  };
+
+  if (!access.canManage) {
+    return {
+      status: "error",
+      message: "Only owners and admins can manage members.",
+      values,
+    };
+  }
+
+  const parsed = editMemberSchema.safeParse(values);
+  if (!parsed.success)
+    return { status: "error", errors: fieldErrors(parsed.error), values };
+
+  const member = await db.member.findFirst({
+    where: { id: memberId, workspaceId: access.workspace.id },
+    select: { id: true, name: true, email: true, role: true },
+  });
+  if (!member)
+    return { status: "error", message: "This member no longer exists.", values };
+  if (member.role === "OWNER")
+    return {
+      status: "error",
+      message: "Workspace owners cannot be edited here.",
+      values,
+    };
+  if (member.id === access.member.id && parsed.data.role !== member.role) {
+    return {
+      status: "error",
+      message: "You cannot change your own role.",
+      values,
+    };
+  }
+
+  const { name, email, role } = parsed.data;
+  const changes = [
+    member.name !== name ? "name" : null,
+    member.email !== email ? "email" : null,
+    member.role !== role ? "role" : null,
+  ].filter((change): change is string => change !== null);
+  if (changes.length === 0) return { status: "success", message: "No changes to save." };
+
+  try {
+    await db.member.update({
+      where: { id: member.id },
+      data: { name, email, role },
+    });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
+      return {
+        status: "error",
+        errors: { email: "This email is already in the team." },
+        values,
+      };
+    }
+    console.error("[editMember]", error);
+    return {
+      status: "error",
+      message: "Could not update the member. Please try again.",
+      values,
+    };
+  }
+
+  await logWorkspaceActivity(
+    workspaceSlug,
+    access.user.name,
+    `updated member (${changes.join(", ")})`,
+    name,
+  );
+  invalidateMembers(workspaceSlug, `member updated: ${email}`);
+  return { status: "success", message: `${name}'s information was updated.` };
+}
+
+export async function deleteMember(
+  workspaceSlug: string,
+  memberId: string,
+  _prev: FormState,
+  _formData: FormData,
+): Promise<FormState> {
+  const access = await requireMember(workspaceSlug);
+  const values = _prev.values ?? formValues(_formData);
+
+  if (!access.canManage) {
+    return {
+      status: "error",
+      message: "Only owners and admins can manage members.",
+      values,
+    };
+  }
+  if (memberId === access.member.id) {
+    return {
+      status: "error",
+      message: "You cannot remove yourself from this workspace.",
+      values,
+    };
+  }
+
+  const member = await db.member.findFirst({
+    where: { id: memberId, workspaceId: access.workspace.id },
+    select: {
+      id: true,
+      name: true,
+      role: true,
+      userId: true,
+      _count: { select: { ownedProjects: true } },
+    },
+  });
+  if (!member)
+    return {
+      status: "error",
+      message: "This member no longer exists.",
+      values,
+    };
+  if (member.role === "OWNER")
+    return {
+      status: "error",
+      message: "Workspace owners cannot be removed.",
+      values,
+    };
+  if (!member.userId) {
+    return {
+      status: "error",
+      message: "This is a pending invitation. Cancel the invitation instead.",
+      values,
+    };
+  }
+  if (member._count.ownedProjects > 0) {
+    return {
+      status: "error",
+      message: "Reassign this member's projects before removing them.",
+      values,
+    };
+  }
+
+  try {
+    await db.member.delete({ where: { id: member.id } });
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+      return {
+        status: "error",
+        message: "Reassign this member's projects before removing them.",
+        values,
+      };
+    }
+    console.error("[deleteMember]", error);
+    return {
+      status: "error",
+      message: "Could not remove the member. Please try again.",
+      values,
+    };
+  }
+
+  await logWorkspaceActivity(
+    workspaceSlug,
+    access.user.name,
+    "removed member",
+    member.name,
+  );
+  invalidateMembers(workspaceSlug, `member removed: ${member.name}`);
+  return { status: "success", message: `${member.name} was removed from the workspace.` };
+}
+
+export async function cancelInvitation(
+  workspaceSlug: string,
+  memberId: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const access = await requireMember(workspaceSlug);
+  const values = _prev.values ?? formValues(formData);
+
+  if (!access.canManage) {
+    return {
+      status: "error",
+      message: "Only owners and admins can manage invitations.",
+      values,
+    };
+  }
+  if (memberId === access.member.id) {
+    return {
+      status: "error",
+      message: "You cannot cancel your own membership.",
+      values,
+    };
+  }
+
+  const member = await db.member.findFirst({
+    where: { id: memberId, workspaceId: access.workspace.id },
+    select: {
+      id: true,
+      name: true,
+      email: true,
+      role: true,
+      userId: true,
+      _count: { select: { ownedProjects: true } },
+    },
+  });
+  if (!member || member.userId !== null) {
+    return {
+      status: "error",
+      message: "This invitation is no longer pending.",
+      values,
+    };
+  }
+  if (member.role === "OWNER") {
+    return {
+      status: "error",
+      message: "Workspace owners cannot be removed.",
+      values,
+    };
+  }
+  if (member._count.ownedProjects > 0) {
+    return {
+      status: "error",
+      message: "Reassign this member's projects before canceling the invitation.",
+      values,
+    };
+  }
+
+  try {
+    const result = await db.member.deleteMany({
+      where: {
+        id: member.id,
+        workspaceId: access.workspace.id,
+        userId: null,
+      },
+    });
+    if (result.count === 0) {
+      return {
+        status: "error",
+        message: "This invitation is no longer pending.",
+        values,
+      };
+    }
+  } catch (error) {
+    if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+      return {
+        status: "error",
+        message: "Reassign this member's projects before canceling the invitation.",
+        values,
+      };
+    }
+    console.error("[cancelInvitation]", error);
+    return {
+      status: "error",
+      message: "Could not cancel the invitation. Please try again.",
+      values,
+    };
+  }
+
+  await logWorkspaceActivity(
+    workspaceSlug,
+    access.user.name,
+    "canceled invitation",
+    `${member.name} (${member.email})`,
+  );
+  invalidateMembers(workspaceSlug, `invitation canceled: ${member.email}`);
+  return { status: "success", message: `Invitation for ${member.name} was canceled.` };
 }

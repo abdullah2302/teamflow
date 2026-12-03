@@ -7,6 +7,8 @@ import { cacheTags, cachedQuery } from "@/lib/cache";
 import { db } from "@/lib/db";
 import { isoDate, timeAgo } from "@/lib/format";
 
+import { WORKSPACE_AUDIT_SCOPE } from "./audit";
+
 export interface Workspace {
   slug: string;
   name: string;
@@ -116,6 +118,50 @@ export const getMembers = cachedQuery({
     }));
   },
 });
+
+interface WorkspaceAuditRow {
+  id: string;
+  actor: string;
+  action: string;
+  target: string;
+  createdAt: string;
+}
+
+const getWorkspaceAuditRows = cachedQuery({
+  name: "getWorkspaceAuditRows",
+  revalidate: 60,
+  tags: (workspace: string) => [
+    cacheTags.workspace(workspace),
+    cacheTags.activity(workspace),
+  ],
+  run: async (workspace: string): Promise<WorkspaceAuditRow[]> => {
+    const rows = await db.activityLog.findMany({
+      where: { workspace, project: WORKSPACE_AUDIT_SCOPE },
+      orderBy: { createdAt: "desc" },
+      take: 20,
+      select: { id: true, actor: true, action: true, target: true, createdAt: true },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      actor: row.actor,
+      action: row.action,
+      target: row.target,
+      createdAt: row.createdAt.toISOString(),
+    }));
+  },
+});
+
+export async function getWorkspaceAuditLog(workspace: string): Promise<Activity[]> {
+  const rows = await getWorkspaceAuditRows(workspace);
+  const now = new Date();
+  return rows.map((row) => ({
+    id: row.id,
+    actor: row.actor,
+    action: row.action,
+    target: row.target,
+    time: timeAgo(new Date(row.createdAt), now),
+  }));
+}
 
 const verbs = {
   TODO: "added",

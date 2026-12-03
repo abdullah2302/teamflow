@@ -45,8 +45,9 @@ export const queryCatalog: QueryCatalogEntry[] = [
     layer: "Data Cache",
     lifetime: "300 s",
     tags: "ws:<ws>, project:<ws>:<p>",
-    invalidatedBy: "task created, moved or deleted in that project",
-    reason: "Largest read on the project page; changes only through our own actions.",
+    invalidatedBy: "task created, edited, moved or deleted in that project",
+    reason:
+      "Largest read on the project page; includes dependency links and versions cached data when its shape changes.",
   },
   {
     name: "getWorkspaceStats",
@@ -67,6 +68,16 @@ export const queryCatalog: QueryCatalogEntry[] = [
     invalidatedBy: "task change in that project",
     reason:
       "Slow aggregate streamed behind <Suspense>. Short lifetime because 'overdue' depends on the clock.",
+  },
+  {
+    name: "getActivityLog",
+    source: P,
+    layer: "Data Cache",
+    lifetime: "60 s",
+    tags: "ws:<ws>, activity:<ws>",
+    invalidatedBy: "task changes, member changes and workspace changes",
+    reason:
+      "Shows project activity only; workspace audit events are kept separate. Relative timestamps are computed per request.",
   },
   // ---- public pages: route cache ----
   {
@@ -108,6 +119,15 @@ export const queryCatalog: QueryCatalogEntry[] = [
       "member invited, invitation claimed, any project or task change (counts)",
     reason:
       "Includes per-member counts. Short lifetime because 'invited -> joined' can happen during a render.",
+  },
+  {
+    name: "getWorkspaceAuditLog",
+    source: W,
+    layer: "Data Cache",
+    lifetime: "60 s",
+    tags: "ws:<ws>, activity:<ws>",
+    invalidatedBy: "member or workspace changes and invitation claims",
+    reason: "Shows a recent, timestamped audit trail to workspace managers.",
   },
   {
     name: "getActivity",

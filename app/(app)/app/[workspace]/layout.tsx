@@ -2,6 +2,7 @@ import { cookies } from "next/headers";
 import type { ReactNode } from "react";
 
 import { DashboardShell } from "@/features/dashboard/components/DashboardShell";
+import { getUnreadNotificationCount } from "@/features/notifications/data";
 import { listWorkspaces } from "@/features/workspaces/data";
 import { requireMember } from "@/lib/auth";
 
@@ -19,9 +20,10 @@ export default async function WorkspaceLayout({
   // Signed out -> /login. Not a member of this team -> branded 404.
   const access = await requireMember(slug);
 
-  const [workspaces, cookieStore] = await Promise.all([
+  const [workspaces, cookieStore, notificationCount] = await Promise.all([
     listWorkspaces(access.user.id),
     cookies(),
+    getUnreadNotificationCount(access.workspace.id, access.member.id),
   ]);
   const theme = cookieStore.get("theme")?.value === "dark" ? "dark" : "light";
 
@@ -31,6 +33,7 @@ export default async function WorkspaceLayout({
       workspaces={workspaces}
       theme={theme}
       user={{ name: access.user.name, email: access.user.email }}
+      notificationCount={notificationCount}
     >
       {children}
     </DashboardShell>

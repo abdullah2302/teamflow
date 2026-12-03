@@ -51,6 +51,8 @@ export function cacheDebugEnabled(): boolean {
 interface CachedQueryDefinition<A extends string[], R> {
   /** Must be unique. Part of the cache key. */
   name: string;
+  /** Bump when the cached JSON shape changes so older persisted results are ignored. */
+  version?: number;
   /** Seconds before the entry expires on its own. false = only tags can invalidate it. */
   revalidate: number | false;
   tags: (...args: A) => string[];
@@ -70,7 +72,8 @@ export function cachedQuery<A extends string[], R>(
   def: CachedQueryDefinition<A, R>,
 ): (...args: A) => Promise<R> {
   return async (...args: A): Promise<R> => {
-    const key = [def.name, ...args].join(" | ");
+    const cacheKey = [def.name, ...(def.version ? [`v${def.version}`] : []), ...args];
+    const key = cacheKey.join(" | ");
     const tags = def.tags(...args);
     let regenerated = false;
 
@@ -79,7 +82,7 @@ export function cachedQuery<A extends string[], R>(
         regenerated = true; // only runs on a cache MISS
         return { value: await def.run(...args), generatedAt: new Date().toISOString() };
       },
-      [def.name, ...args],
+      cacheKey,
       { tags, revalidate: def.revalidate },
     )();
 

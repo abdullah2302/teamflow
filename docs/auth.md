@@ -39,9 +39,10 @@ People who are not members of a team get a 404 for its URLs. Public project page
 
 ## Invitations
 
-Inviting someone creates a `Member` row with their email and no `userId`. When that person signs up or logs in
-with the same email, and the email is **confirmed**, the row is attached to their account automatically.
-Confirmation is required so nobody can claim an invitation by signing up with someone else's address.
+Inviting someone creates a `Member` row with their email and no `userId`, then sends a Supabase magic link
+to that address. The link returns to the invited team's Team page. The confirmation route attaches the pending
+member row to the account using the confirmed email, so the invited person joins after opening the link.
+Owners and admins can resend or cancel pending invitations from the Team page.
 
 ## Setup in the Supabase dashboard
 
@@ -53,9 +54,12 @@ Confirmation is required so nobody can claim an invitation by signing up with so
    - Site URL: `http://localhost:3000` (your production URL later).
    - Redirect URLs: add `http://localhost:3000/**` (and your production domain with `/**`).
      Without this, the confirmation and reset links are rejected.
-4. **Email templates (optional):** the default links work (they return `?code=...`). If you change the templates
+4. **Email delivery:** Enable Email under Authentication → Sign In / Providers, and configure SMTP for production.
+   The invitation uses Supabase's magic-link email template; customize it to explain that the recipient was invited
+   to a TeamFlow workspace.
+5. **Email templates (optional):** the default links work (they return `?code=...`). If you change the templates
    to `{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=email`, that works too. The route supports both.
-5. **Database:** apply the new migration (adds `Member.userId`), then optionally seed:
+6. **Database:** apply the new migration (adds `Member.userId`), then optionally seed:
 
    ```bash
    npm run db:deploy          # or paste prisma/migrations/20261127000000_member_user_id/migration.sql in the SQL editor
@@ -64,7 +68,7 @@ Confirmation is required so nobody can claim an invitation by signing up with so
 
    Sign up with that email, confirm it, and the three demo teams appear in your account.
 
-6. Keep Row Level Security **enabled** on the four app tables. Prisma connects as `postgres` and is not affected by it.
+7. Keep Row Level Security **enabled** on the four app tables. Prisma connects as `postgres` and is not affected by it.
 
 ## Limits to know about
 

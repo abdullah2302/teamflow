@@ -14,9 +14,16 @@ interface TopBarProps {
   workspaces: Workspace[];
   theme: Theme;
   user: { name: string; email: string };
+  notificationCount: number;
 }
 
-export function TopBar({ workspace, workspaces, theme, user }: TopBarProps) {
+export function TopBar({
+  workspace,
+  workspaces,
+  theme,
+  user,
+  notificationCount,
+}: TopBarProps) {
   const commands: CommandItem[] = [
     ...getNavItems(workspace.slug).map((item) => ({
       id: item.href,
@@ -46,6 +53,30 @@ export function TopBar({ workspace, workspaces, theme, user }: TopBarProps) {
 
       <div className="flex items-center gap-2 sm:gap-3">
         <CommandPalette items={commands} />
+        <Link
+          href={`/app/${workspace.slug}/notifications`}
+          aria-label={`Notifications${notificationCount > 0 ? `, ${notificationCount} unread` : ""}`}
+          className="border-edge bg-surface hover:bg-lime relative grid size-10 place-items-center rounded-full border-2"
+        >
+          <svg
+            aria-hidden="true"
+            viewBox="0 0 24 24"
+            className="size-5"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="2"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          >
+            <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" />
+            <path d="M10 21h4" />
+          </svg>
+          {notificationCount > 0 && (
+            <span className="bg-brand absolute -top-1 -right-1 grid min-h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold text-white">
+              {notificationCount > 99 ? "99+" : notificationCount}
+            </span>
+          )}
+        </Link>
         <ThemeToggle initialTheme={theme} />
         <details className="relative">
           <summary className="border-edge bg-surface flex cursor-pointer list-none items-center gap-2 rounded-full border-2 px-4 py-2 text-sm font-bold">

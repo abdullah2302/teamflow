@@ -26,5 +26,17 @@ export function invalidateProjectList(ws: string, reason: string): void {
 }
 
 export function invalidateMembers(ws: string, reason: string): void {
-  invalidateTags([cacheTags.members(ws)], reason);
+  invalidateTags(
+    [cacheTags.workspace(ws), cacheTags.members(ws), cacheTags.projects(ws)],
+    reason,
+  );
+  revalidatePath(`/app/${ws}/team`);
+}
+
+export function invalidateWorkspace(ws: string, reason: string): void {
+  invalidateTags([cacheTags.workspace(ws)], reason);
+  revalidatePath(`/app/${ws}`, "layout");
+  revalidatePath("/app");
+  revalidatePath("/p");
+  revalidatePath(`/p/${ws}/[project]`, "page");
 }

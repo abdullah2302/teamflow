@@ -8,14 +8,22 @@ import { SubmitButton } from "@/features/forms/components/SubmitButton";
 import { initialFormState } from "@/lib/form";
 
 import { createTask } from "../actions";
+import type { TaskItem } from "../types";
+import { TaskDependencySelect } from "./TaskDependencySelect";
 
 interface AddTaskFormProps {
   workspace: string;
   projectSlug: string;
   members: { id: string; name: string }[];
+  tasks: TaskItem[];
 }
 
-export function AddTaskForm({ workspace, projectSlug, members }: AddTaskFormProps) {
+export function AddTaskForm({
+  workspace,
+  projectSlug,
+  members,
+  tasks,
+}: AddTaskFormProps) {
   const [state, formAction] = useActionState(
     createTask.bind(null, workspace, projectSlug),
     initialFormState,
@@ -63,6 +71,11 @@ export function AddTaskForm({ workspace, projectSlug, members }: AddTaskFormProp
           error={state.errors?.dueDate}
         />
       </div>
+      <TaskDependencySelect
+        tasks={tasks}
+        selectedIds={v?.dependencyIds?.split(",").filter(Boolean)}
+        error={state.errors?.dependencyIds}
+      />
       <FormMessage state={state} />
       <SubmitButton pendingLabel="Adding...">Add task</SubmitButton>
     </form>

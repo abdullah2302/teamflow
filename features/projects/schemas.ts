@@ -8,6 +8,14 @@ const optionalDate = z
     "Enter a valid date",
   );
 
+const dependencyIds = z
+  .array(z.string().min(1))
+  .max(200, "A task can have at most 200 dependencies.")
+  .refine(
+    (ids) => new Set(ids).size === ids.length,
+    "A dependency was selected more than once.",
+  );
+
 export const createProjectSchema = z.object({
   name: z
     .string()
@@ -30,6 +38,49 @@ export const createTaskSchema = z.object({
   priority: z.enum(["LOW", "MEDIUM", "HIGH"]),
   assigneeId: z.string(), // "" means unassigned
   dueDate: optionalDate,
+  dependencyIds,
+});
+
+export const draftTaskTitlesSchema = z
+  .array(
+    z
+      .string()
+      .trim()
+      .min(2, "Task titles must be at least 2 characters.")
+      .max(120, "Task titles must be under 120 characters."),
+  )
+  .min(1, "Select at least one task draft.")
+  .max(20, "Add no more than 20 task drafts at a time.");
+
+/** Same fields as create, plus the id of the task being edited. */
+export const editTaskSchema = createTaskSchema.extend({
+  taskId: z.string().min(1, "Missing task id"),
 });
 
 export const taskStatusSchema = z.enum(["TODO", "IN_PROGRESS", "REVIEW", "DONE"]);
+
+/** One column in a move payload: the status plus the ordered list of task ids. */
+const moveColumnsListSchema = z
+  .array(
+    z.object({
+      status: taskStatusSchema,
+      ids: z.array(z.string().min(1)).max(200),
+    }),
+  )
+  .min(1)
+  .max(4);
+
+/**
+ * Parse + validate the JSON drag-and-drop payload coming from the client.
+ * Returns null when the payload is missing or malformed (never throws).
+ */
+export function parseMoveColumns(
+  raw: string | null | undefined,
+): { status: z.infer<typeof taskStatusSchema>; ids: string[] }[] | null {
+  if (!raw) return null;
+  try {
+    return moveColumnsListSchema.parse(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}
