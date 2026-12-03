@@ -1,9 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 
-import { AddMemberForm } from "@/features/workspaces/components/AddMemberForm";
 import { MemberDirectory } from "@/features/workspaces/components/MemberDirectory";
-import { RenameWorkspaceForm } from "@/features/workspaces/components/RenameWorkspaceForm";
 import { getMembers } from "@/features/workspaces/data";
 import { requireMember } from "@/lib/auth";
 
@@ -31,34 +29,30 @@ export default async function TeamPage({
           <p className="text-ink-soft mt-3">People in this workspace.</p>
         </div>
         {access.canManage && (
-          <Link
-            href={`/app/${workspace}/team/audit`}
-            className="border-edge hover:bg-lime rounded-full border-2 px-4 py-2 text-sm font-bold"
-          >
-            Workspace audit history →
-          </Link>
+          <div className="flex flex-wrap gap-2">
+            <Link
+              href={`/app/${workspace}/team/invite`}
+              className="border-edge hover:bg-lime rounded-full border-2 px-4 py-2 text-sm font-bold"
+            >
+              Invite members
+            </Link>
+            <Link
+              href={`/app/${workspace}/team/audit`}
+              className="border-edge hover:bg-lime rounded-full border-2 px-4 py-2 text-sm font-bold"
+            >
+              Workspace audit history
+            </Link>
+          </div>
         )}
       </div>
 
-      <div className="mt-8 grid items-start gap-8 xl:grid-cols-[1.6fr_1fr]">
+      <div className="mt-8">
         <MemberDirectory
           members={members}
           workspace={workspace}
           currentMemberId={access.member.id}
           canManage={access.canManage}
         />
-        <aside className="space-y-6">
-          {access.canManage ? (
-            <>
-              <RenameWorkspaceForm workspace={workspace} name={access.workspace.name} />
-              <AddMemberForm workspace={workspace} />
-            </>
-          ) : (
-            <p className="sticker text-ink-soft p-5 text-sm">
-              Only owners and admins can manage this workspace.
-            </p>
-          )}
-        </aside>
       </div>
     </div>
   );

@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { RenameWorkspaceForm } from "@/features/workspaces/components/RenameWorkspaceForm";
 import { requireMember } from "@/lib/auth";
 
 export const metadata: Metadata = { title: "Settings" };
@@ -10,7 +11,8 @@ export default async function SettingsPage({
   params: Promise<{ workspace: string }>;
 }) {
   const { workspace: slug } = await params;
-  const { workspace, member } = await requireMember(slug);
+  const access = await requireMember(slug);
+  const { workspace, member } = access;
 
   const rows = [
     { l: "Name", v: workspace.name },
@@ -35,6 +37,12 @@ export default async function SettingsPage({
           </div>
         ))}
       </dl>
+
+      {access.canManage && (
+        <div className="mt-8 max-w-xl">
+          <RenameWorkspaceForm workspace={slug} name={workspace.name} />
+        </div>
+      )}
 
       <div className="border-edge mt-6 max-w-xl rounded-2xl border-2 border-dashed p-5">
         <p className="font-display text-lg font-bold">Danger zone</p>
