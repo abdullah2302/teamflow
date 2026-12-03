@@ -32,4 +32,35 @@ export const createTaskSchema = z.object({
   dueDate: optionalDate,
 });
 
+/** Same fields as create, plus the id of the task being edited. */
+export const editTaskSchema = createTaskSchema.extend({
+  taskId: z.string().min(1, "Missing task id"),
+});
+
 export const taskStatusSchema = z.enum(["TODO", "IN_PROGRESS", "REVIEW", "DONE"]);
+
+/** One column in a move payload: the status plus the ordered list of task ids. */
+const moveColumnsListSchema = z
+  .array(
+    z.object({
+      status: taskStatusSchema,
+      ids: z.array(z.string().min(1)).max(200),
+    }),
+  )
+  .min(1)
+  .max(4);
+
+/**
+ * Parse + validate the JSON drag-and-drop payload coming from the client.
+ * Returns null when the payload is missing or malformed (never throws).
+ */
+export function parseMoveColumns(
+  raw: string | null | undefined,
+): { status: z.infer<typeof taskStatusSchema>; ids: string[] }[] | null {
+  if (!raw) return null;
+  try {
+    return moveColumnsListSchema.parse(JSON.parse(raw));
+  } catch {
+    return null;
+  }
+}

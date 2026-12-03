@@ -38,6 +38,28 @@ export interface TaskItem {
   priority: TaskPriority;
   assignee: string | null;
   due: string | null;
+  /** Position inside its column; drag and drop saves the order through this. */
+  position: number;
+}
+
+/** What a task editor needs to prefill its fields. */
+export interface TaskEditValues {
+  title: string;
+  priority: TaskPriority;
+  assigneeId: string; // "" = unassigned
+  dueDate: string; // yyyy-mm-dd or ""
+}
+
+/** Typed result returned by every mutation Server Action. */
+export type ActionResult = { ok: true } | { ok: false; error: string };
+
+/** One entry of the activity log (who, what, when). */
+export interface LogEntry {
+  id: string;
+  actor: string;
+  action: string;
+  target: string;
+  time: string; // rendered "x min ago", computed per request outside the cache
 }
 
 export interface ProjectDetail {

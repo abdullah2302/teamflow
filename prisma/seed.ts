@@ -252,6 +252,7 @@ const inDays = (n: number) => new Date(Date.now() + n * DAY);
 
 async function main() {
   // Start from a clean slate so the seed can be run any number of times.
+  await prisma.activityLog.deleteMany();
   await prisma.task.deleteMany();
   await prisma.project.deleteMany();
   await prisma.member.deleteMany();
@@ -281,6 +282,7 @@ async function main() {
       const owner = members[p.owner];
       if (!owner) throw new Error(`Bad owner index in ${p.slug}`);
 
+      const columnsByStatus: Record<string, number> = {};
       await prisma.project.create({
         data: {
           workspaceId: workspace.id,
@@ -294,12 +296,16 @@ async function main() {
           tasks: {
             create: p.tasks.map(([title, status, priority, assignee, dueInDays]) => {
               taskIndex++;
+              const column = columnsByStatus[status] ?? 0;
+              columnsByStatus[status] = column + 1;
               return {
                 title,
                 status,
                 priority,
                 assigneeId: members[assignee]?.id ?? null,
                 dueDate: inDays(dueInDays),
+                // Keep the seed order stable inside each column for drag and drop.
+                position: column,
                 // Spread updatedAt over the last few days so the activity feed looks real.
                 updatedAt: new Date(Date.now() - (12 + taskIndex * 97) * 60 * 1000),
               };

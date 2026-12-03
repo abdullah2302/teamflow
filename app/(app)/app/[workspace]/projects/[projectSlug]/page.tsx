@@ -5,6 +5,7 @@ import { Suspense } from "react";
 
 import { deleteProject } from "@/features/projects/actions";
 import { AddTaskForm } from "@/features/projects/components/AddTaskForm";
+import { ProjectActivityPanel } from "@/features/projects/components/ProjectActivityPanel";
 import { ProjectStatsPanel } from "@/features/projects/components/ProjectStatsPanel";
 import { StatsSkeleton } from "@/features/projects/components/StatsSkeleton";
 import { TaskBoard } from "@/features/projects/components/TaskBoard";
@@ -123,7 +124,19 @@ export default async function ProjectPage({ params }: PageProps) {
         />
       </div>
       <div className="mt-6">
-        <TaskBoard tasks={tasks} workspace={workspace} projectSlug={project.slug} />
+        <TaskBoard
+          tasks={tasks}
+          workspace={workspace}
+          projectSlug={project.slug}
+          members={members.map((m) => ({ id: m.id, name: m.name }))}
+        />
+      </div>
+
+      <h2 className="font-display mt-10 text-2xl font-extrabold">Recent changes</h2>
+      <div className="mt-4">
+        <Suspense fallback={<StatsSkeleton count={2} label="Loading activity log" />}>
+          <ProjectActivityPanel workspace={workspace} />
+        </Suspense>
       </div>
 
       <details className="border-edge mt-12 max-w-xl rounded-2xl border-2 border-dashed p-5">
