@@ -5,12 +5,15 @@ import { db } from "@/lib/db";
 import { isoDate } from "@/lib/format";
 import { simulateLatency } from "@/lib/timing";
 
+import { timeAgo } from "@/lib/format";
+
 import {
   progressOf,
   type ProjectDetail,
   type ProjectStatsData,
   type ProjectSummary,
   type PublicProject,
+  type LogEntry,
   type TaskItem,
   type WorkspaceStats,
 } from "./types";
@@ -111,13 +114,15 @@ export const getProjectTasks = cachedQuery({
   run: async (workspace: string, slug: string): Promise<TaskItem[]> => {
     const rows = await db.task.findMany({
       where: { project: { slug, workspace: { slug: workspace } } },
-      orderBy: [{ priority: "desc" }, { dueDate: "asc" }],
+      // Drag and drop saves the order, so position inside the column is the source of truth.
+      orderBy: [{ status: "asc" }, { position: "asc" }, { createdAt: "asc" }],
       select: {
         id: true,
         title: true,
         status: true,
         priority: true,
         dueDate: true,
+        position: true,
         assignee: { select: { name: true } },
       },
     });
@@ -128,6 +133,7 @@ export const getProjectTasks = cachedQuery({
       priority: t.priority,
       assignee: t.assignee?.name ?? null,
       due: isoDate(t.dueDate),
+      position: t.position,
     }));
   },
 });
@@ -273,4 +279,50 @@ export async function getPublicProject(
     progress: progressOf(done, p.tasks.length),
     tasks: p.tasks,
   };
+}
+
+// ---- audit trail (who, what, when) ----
+
+interface LogRow {
+  id: string;
+  actor: string;
+  action: string;
+  target: string;
+  createdAt: string; // ISO string: JSON-safe, so it can live in the cache
+}
+
+const getActivityLogRows = cachedQuery({
+  name: "getActivityLogRows",
+  revalidate: 60,
+  tags: (workspace: string) => [
+    cacheTags.workspace(workspace),
+    cacheTags.activity(workspace),
+  ],
+  run: async (workspace: string): Promise<LogRow[]> => {
+    const rows = await db.activityLog.findMany({
+      where: { workspace },
+      orderBy: { createdAt: "desc" },
+      take: 12,
+    });
+    return rows.map((r) => ({
+      id: r.id,
+      actor: r.actor,
+      action: r.action,
+      target: r.target,
+      createdAt: r.createdAt.toISOString(),
+    }));
+  },
+});
+
+/** Cache the DATA (timestamps); render "x min ago" per request, outside the cache. */
+export async function getActivityLog(workspace: string): Promise<LogEntry[]> {
+  const rows = await getActivityLogRows(workspace);
+  const now = new Date();
+  return rows.map((r) => ({
+    id: r.id,
+    actor: r.actor,
+    action: r.action,
+    target: r.target,
+    time: timeAgo(new Date(r.createdAt), now),
+  }));
 }

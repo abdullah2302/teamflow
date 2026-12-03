@@ -79,6 +79,13 @@ export default async function ProjectsPage({
         >
           Open a project that fails
         </Link>
+        {" · "}
+        <Link
+          href={`/app/${workspace}/projects/fail-move`}
+          className="text-brand font-bold underline"
+        >
+          Open a board where moves fail (optimistic rollback + toast)
+        </Link>
       </p>
     </div>
   );

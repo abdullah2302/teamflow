@@ -98,6 +98,8 @@ model Task {
   status     TaskStatus   @default(TODO)
   priority   TaskPriority @default(MEDIUM)
   dueDate    DateTime?
+  /** Position inside its column. Drag and drop saves the order through this field. */
+  position   Int          @default(0)
   createdAt  DateTime     @default(now())
   updatedAt  DateTime     @updatedAt
 
@@ -105,7 +107,21 @@ model Task {
   assignee Member? @relation("TaskAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
 
   @@index([projectId, status])
+  @@index([projectId, status, position])
   @@index([assigneeId])
   @@index([dueDate])
   @@index([updatedAt])
+}
+
+/** Audit trail: who changed what, when. One row per task create / edit / move / delete. */
+model ActivityLog {
+  id        String     @id @default(cuid())
+  workspace String     // team slug (kept as text so entries survive a project delete)
+  project   String     // project slug
+  actor     String     // member name at the time of the change
+  action    String     // "created" | "renamed" | "moved to In progress" | "deleted" ...
+  target    String     // task title
+  createdAt DateTime   @default(now())
+
+  @@index([workspace, createdAt])
 }

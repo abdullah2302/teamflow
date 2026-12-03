@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 
+import { Toaster } from "@/features/projects/components/toast";
 import type { Workspace } from "@/features/workspaces/data";
 
 import { MobileNav } from "./MobileNav";
@@ -37,6 +38,8 @@ export function DashboardShell({
         </main>
       </div>
       <MobileNav workspace={workspace.slug} />
+      {/* One toast outlet for the whole app shell (optimistic-action failures, etc.). */}
+      <Toaster />
     </div>
   );
 }
