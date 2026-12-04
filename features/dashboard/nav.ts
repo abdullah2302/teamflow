@@ -2,6 +2,7 @@ import {
   faFolderOpen,
   faGear,
   faHouse,
+  faListCheck,
   faUsers,
 } from "@fortawesome/free-solid-svg-icons";
 import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
@@ -26,6 +27,11 @@ export function getNavItems(workspace: string): DashboardNavItem[] {
       label: "Projects",
       href: `${base}/projects`,
       icon: faFolderOpen,
+    },
+    {
+      label: "Tasks",
+      href: `${base}/tasks`,
+      icon: faListCheck,
     },
     {
       label: "Team",

@@ -15,7 +15,7 @@ export function MobileNav({ workspace }: { workspace: string }) {
   return (
     <nav
       aria-label="Workspace"
-      className="border-line bg-surface fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 gap-1 border-t px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden"
+      className="border-line bg-surface fixed inset-x-0 bottom-0 z-30 grid grid-cols-5 gap-1 border-t px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden"
     >
       {items.map((item) => {
         const active = isItemActive(pathname, item);

@@ -10,11 +10,9 @@ import {
 
 import { deleteProject } from "@/features/projects/actions";
 import { Icon } from "@/features/icons/Icon";
-import { AddTaskForm } from "@/features/projects/components/AddTaskForm";
 import { ProjectAssistantTools } from "@/features/projects/components/ProjectAssistantTools";
 import { ProjectStatsPanel } from "@/features/projects/components/ProjectStatsPanel";
 import { StatsSkeleton } from "@/features/projects/components/StatsSkeleton";
-import { TaskBoard } from "@/features/projects/components/TaskBoard";
 import {
   getProject,
   getProjectStats,
@@ -128,24 +126,6 @@ export default async function ProjectPage({ params }: PageProps) {
         <Suspense fallback={<StatsSkeleton count={3} label="Loading project stats" />}>
           <ProjectStatsPanel promise={statsPromise} />
         </Suspense>
-      </div>
-
-      <h2 className="font-display mt-10 text-2xl font-extrabold">Tasks</h2>
-      <div className="mt-4">
-        <AddTaskForm
-          workspace={workspace}
-          projectSlug={project.slug}
-          members={members.map((m) => ({ id: m.id, name: m.name }))}
-          tasks={tasks}
-        />
-      </div>
-      <div className="mt-6">
-        <TaskBoard
-          tasks={tasks}
-          workspace={workspace}
-          projectSlug={project.slug}
-          members={members.map((m) => ({ id: m.id, name: m.name }))}
-        />
       </div>
 
       <ProjectAssistantTools
