@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 
+import { Icon } from "@/features/icons/Icon";
 import { getPost, posts } from "@/features/blog/data";
 
 interface PageProps {
@@ -30,8 +32,12 @@ export default async function BlogPostPage({ params }: PageProps) {
     <>
       <header className="bg-grid border-ink border-b-2">
         <div className="mx-auto max-w-3xl px-5 py-16 lg:py-24">
-          <Link href="/blog" className="btn-outline !px-4 !py-2 text-sm">
-            ← Back to blog
+          <Link
+            href="/blog"
+            className="btn-outline inline-flex items-center gap-2 !px-4 !py-2 text-sm"
+          >
+            <Icon icon={faArrowLeft} className="size-3.5" />
+            Back to blog
           </Link>
           <h1 className="font-display mt-8 text-4xl leading-[1.02] font-extrabold tracking-tight sm:text-6xl">
             {post.title}

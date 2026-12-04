@@ -5,7 +5,7 @@ import {
   getUnreadNotificationCount,
 } from "@/features/notifications/data";
 import { NotificationInbox } from "@/features/notifications/components/NotificationInbox";
-import { ensureDueSoonNotifications } from "@/features/notifications/service";
+import { ensureDueTomorrowNotifications } from "@/features/notifications/service";
 import { requireMember } from "@/lib/auth";
 
 interface PageProps {
@@ -18,7 +18,7 @@ export default async function NotificationsPage({ params }: PageProps) {
   const { workspace } = await params;
   const access = await requireMember(workspace);
 
-  await ensureDueSoonNotifications({
+  await ensureDueTomorrowNotifications({
     workspaceId: access.workspace.id,
     memberId: access.member.id,
     workspaceSlug: workspace,
@@ -37,9 +37,9 @@ export default async function NotificationsPage({ params }: PageProps) {
         Notifications
       </h1>
       <p className="text-ink-soft mt-2 mb-6 max-w-2xl text-sm">
-        Assignment and unblocked-task alerts are sent when those changes happen. Due
-        reminders cover tasks due today or tomorrow and are checked when you open this
-        inbox; automatic scheduled reminders are not configured.
+        Assignment and unblocked-task alerts are sent when those changes happen. Assigned
+        open tasks due tomorrow trigger an in-app reminder and email at 09:00 UTC; opening
+        this inbox also checks for reminders as a fallback.
       </p>
       <NotificationInbox
         workspace={workspace}

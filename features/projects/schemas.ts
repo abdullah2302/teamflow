@@ -41,16 +41,21 @@ export const createTaskSchema = z.object({
   dependencyIds,
 });
 
-export const draftTaskTitlesSchema = z
+export const meetingActionItemsSchema = z
   .array(
-    z
-      .string()
-      .trim()
-      .min(2, "Task titles must be at least 2 characters.")
-      .max(120, "Task titles must be under 120 characters."),
+    z.object({
+      title: z
+        .string()
+        .trim()
+        .min(2, "Task titles must be at least 2 characters.")
+        .max(120, "Task titles must be under 120 characters."),
+      assigneeId: z.string(),
+      dueDate: optionalDate,
+      priority: z.enum(["LOW", "MEDIUM", "HIGH"]),
+    }),
   )
-  .min(1, "Select at least one task draft.")
-  .max(20, "Add no more than 20 task drafts at a time.");
+  .min(1, "Add at least one action item.")
+  .max(20, "Add no more than 20 action items at a time.");
 
 /** Same fields as create, plus the id of the task being edited. */
 export const editTaskSchema = createTaskSchema.extend({

@@ -1,3 +1,7 @@
+import { faStar } from "@fortawesome/free-solid-svg-icons";
+
+import { Icon } from "@/features/icons/Icon";
+
 const brands = [
   "Northwind",
   "Lumen Studio",
@@ -26,7 +30,7 @@ export function LogoStrip() {
             className="font-display mx-8 flex items-center gap-8 text-xl font-bold"
           >
             {name}
-            <span className="text-lime">✦</span>
+            <Icon icon={faStar} className="text-lime size-3" />
           </span>
         ))}
       </div>

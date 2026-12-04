@@ -24,10 +24,18 @@ import {
   verticalListSortingStrategy,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
+import {
+  faArrowLeft,
+  faArrowRight,
+  faGripVertical,
+  faPen,
+  faTrashCan,
+} from "@fortawesome/free-solid-svg-icons";
 
 import { SelectField, TextField } from "@/features/forms/components/Fields";
 import { FormMessage } from "@/features/forms/components/FormMessage";
 import { SubmitButton } from "@/features/forms/components/SubmitButton";
+import { Icon } from "@/features/icons/Icon";
 import { cn } from "@/lib/cn";
 import { initialFormState } from "@/lib/form";
 
@@ -361,7 +369,10 @@ function SortableTask({
           {...attributes}
           {...listeners}
         >
-          <span aria-hidden="true">⠿ drag</span>
+          <span aria-hidden="true" className="flex items-center gap-1">
+            <Icon icon={faGripVertical} className="size-3.5" />
+            drag
+          </span>
         </button>
         <TaskCardView task={task} />
         <div className="border-line flex items-center gap-1.5 border-t-2 px-3 py-2">
@@ -372,7 +383,7 @@ function SortableTask({
                 className={moveButton}
                 aria-label={`Move to ${taskStatusLabel[prev]}`}
               >
-                ←
+                <Icon icon={faArrowLeft} className="size-3.5" />
               </button>
             </form>
           )}
@@ -383,7 +394,7 @@ function SortableTask({
                 className={moveButton}
                 aria-label={`Move to ${taskStatusLabel[next]}`}
               >
-                →
+                <Icon icon={faArrowRight} className="size-3.5" />
               </button>
             </form>
           )}
@@ -392,7 +403,7 @@ function SortableTask({
               className={cn(moveButton, "cursor-pointer list-none")}
               aria-label={`Edit ${task.title}`}
             >
-              ✎
+              <Icon icon={faPen} className="size-3.5" />
             </summary>
             <EditTaskDialog
               task={task}
@@ -414,7 +425,7 @@ function SortableTask({
               className={moveButton}
               aria-label={`Delete ${task.title}`}
             >
-              ✕
+              <Icon icon={faTrashCan} className="size-3.5" />
             </button>
           </form>
         </div>
@@ -430,8 +441,7 @@ function TaskCardView({ task, dragging }: { task: TaskItem; dragging?: boolean }
     <div
       className={cn(
         "px-3 py-2",
-        dragging &&
-          "border-edge bg-surface rotate-1 rounded-xl border-2 shadow-[6px_6px_0_0_var(--color-edge)]",
+        dragging && "border-edge bg-surface rounded-xl border shadow-lg",
       )}
     >
       <p className="text-sm leading-snug font-semibold">{task.title}</p>
@@ -507,7 +517,7 @@ function EditTaskDialog({
   return (
     <form
       action={formAction}
-      className="border-edge bg-surface absolute right-0 z-20 mt-2 w-72 rounded-xl border-2 p-4 shadow-[5px_5px_0_0_var(--color-edge)]"
+      className="border-edge bg-surface absolute right-0 z-20 mt-2 w-72 rounded-xl border p-4 shadow-lg"
     >
       <input type="hidden" name="taskId" value={task.id} />
       <p className="font-display mb-3 text-sm font-extrabold">Edit task</p>

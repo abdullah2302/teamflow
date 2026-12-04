@@ -12,7 +12,7 @@ export function StatsSkeleton({
         {Array.from({ length: count }).map((_, i) => (
           <div
             key={i}
-            className="border-edge bg-surface h-28 rounded-[1.25rem] border-2 shadow-[5px_5px_0_0_var(--color-edge)]"
+            className="border-edge bg-surface h-28 rounded-[1.25rem] border shadow-sm"
           />
         ))}
       </div>

@@ -15,7 +15,7 @@ export function MobileNav({ workspace }: { workspace: string }) {
   return (
     <nav
       aria-label="Workspace"
-      className="border-edge bg-surface fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 gap-1 border-t-2 px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden"
+      className="border-line bg-surface fixed inset-x-0 bottom-0 z-30 grid grid-cols-4 gap-1 border-t px-2 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden"
     >
       {items.map((item) => {
         const active = isItemActive(pathname, item);
@@ -26,10 +26,10 @@ export function MobileNav({ workspace }: { workspace: string }) {
             aria-current={active ? "page" : undefined}
             className={cn(
               "flex flex-col items-center gap-1 rounded-xl py-2 text-[11px] font-bold",
-              active ? "bg-lime text-ink" : "text-ink-soft",
+              active ? "bg-brand/10 text-brand" : "text-ink-soft",
             )}
           >
-            <NavIcon path={item.icon} />
+            <NavIcon icon={item.icon} />
             {item.label}
           </Link>
         );

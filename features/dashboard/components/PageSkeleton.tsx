@@ -9,7 +9,7 @@ export function PageSkeleton({ rows = 3 }: { rows?: number }) {
         {Array.from({ length: rows }).map((_, i) => (
           <div
             key={i}
-            className="border-edge bg-surface h-40 rounded-[1.25rem] border-2 shadow-[5px_5px_0_0_var(--color-edge)]"
+            className="border-edge bg-surface h-40 rounded-[1.25rem] border shadow-sm"
           />
         ))}
       </div>

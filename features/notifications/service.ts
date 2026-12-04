@@ -2,6 +2,7 @@ import "server-only";
 
 import { db } from "@/lib/db";
 
+import { getUtcTomorrowRange } from "./due-date";
 import { sendNotificationEmail } from "./email";
 
 interface NotificationInput {
@@ -14,7 +15,22 @@ interface NotificationInput {
   dedupeKey?: string;
 }
 
-async function deliverNotification(notificationId: string): Promise<void> {
+type EmailDeliveryResult = "sent" | "failed" | "skipped";
+
+async function deliverNotification(notificationId: string): Promise<EmailDeliveryResult> {
+  const claimedAt = new Date();
+  const staleClaimBefore = new Date(claimedAt.getTime() - 10 * 60 * 1000);
+  const claim = await db.notification.updateMany({
+    where: {
+      id: notificationId,
+      emailSentAt: null,
+      emailError: null,
+      OR: [{ emailSendingAt: null }, { emailSendingAt: { lt: staleClaimBefore } }],
+    },
+    data: { emailSendingAt: claimedAt },
+  });
+  if (claim.count !== 1) return "skipped";
+
   const notification = await db.notification.findUnique({
     where: { id: notificationId },
     select: {
@@ -22,12 +38,10 @@ async function deliverNotification(notificationId: string): Promise<void> {
       title: true,
       message: true,
       href: true,
-      emailSentAt: true,
-      emailError: true,
       member: { select: { email: true } },
     },
   });
-  if (!notification || notification.emailSentAt || notification.emailError) return;
+  if (!notification) return "skipped";
 
   try {
     await sendNotificationEmail({
@@ -38,17 +52,21 @@ async function deliverNotification(notificationId: string): Promise<void> {
     });
   } catch (error) {
     console.error("[notification-email]", error);
-    await db.notification.update({
-      where: { id: notification.id },
-      data: { emailError: "Email delivery failed. Check SMTP configuration." },
+    await db.notification.updateMany({
+      where: { id: notification.id, emailSendingAt: claimedAt },
+      data: {
+        emailSendingAt: null,
+        emailError: "Email delivery failed. Check SMTP configuration.",
+      },
     });
-    return;
+    return "failed";
   }
 
-  await db.notification.update({
-    where: { id: notification.id },
-    data: { emailSentAt: new Date(), emailError: null },
+  await db.notification.updateMany({
+    where: { id: notification.id, emailSendingAt: claimedAt },
+    data: { emailSentAt: new Date(), emailSendingAt: null, emailError: null },
   });
+  return "sent";
 }
 
 async function createNotification(input: NotificationInput): Promise<void> {
@@ -136,64 +154,104 @@ export async function notifyUnblockedTasks(input: {
   }
 }
 
-export async function ensureDueSoonNotifications(input: {
+interface DueReminderScope {
+  workspaceId?: string;
+  memberId?: string;
+  workspaceSlug?: string;
+}
+
+export async function sendDueTomorrowNotifications(
+  scope: DueReminderScope = {},
+): Promise<{
+  tasksMatched: number;
+  notificationsCreated: number;
+  emailsSent: number;
+  emailFailures: number;
+}> {
+  const { start, end } = getUtcTomorrowRange(new Date());
+  const tasks = await db.task.findMany({
+    where: {
+      assigneeId: scope.memberId ?? { not: null },
+      status: { not: "DONE" },
+      dueDate: { gte: start, lt: end },
+      project: {
+        ...(scope.workspaceId ? { workspaceId: scope.workspaceId } : {}),
+        ...(scope.workspaceSlug ? { workspace: { slug: scope.workspaceSlug } } : {}),
+      },
+    },
+    select: {
+      id: true,
+      title: true,
+      assigneeId: true,
+      dueDate: true,
+      project: {
+        select: {
+          slug: true,
+          workspaceId: true,
+          workspace: { select: { slug: true } },
+        },
+      },
+    },
+  });
+
+  const records = tasks.flatMap((task) => {
+    if (!task.assigneeId || !task.dueDate) return [];
+    const dueDate = task.dueDate.toISOString().slice(0, 10);
+    return [
+      {
+        workspaceId: task.project.workspaceId,
+        memberId: task.assigneeId,
+        type: "DUE_SOON" as const,
+        title: "Task due tomorrow",
+        message: `“${task.title}” is due tomorrow, ${dueDate}.`,
+        href: `/app/${task.project.workspace.slug}/projects/${task.project.slug}`,
+        dedupeKey: `due:${task.id}:${dueDate}`,
+      },
+    ];
+  });
+  if (records.length === 0)
+    return {
+      tasksMatched: tasks.length,
+      notificationsCreated: 0,
+      emailsSent: 0,
+      emailFailures: 0,
+    };
+
+  const created = await db.notification.createMany({
+    data: records,
+    skipDuplicates: true,
+  });
+  const pending = await db.notification.findMany({
+    where: {
+      dedupeKey: { in: records.map((record) => record.dedupeKey) },
+      emailSentAt: null,
+      emailError: null,
+    },
+    select: { id: true },
+  });
+  const results: EmailDeliveryResult[] = [];
+  for (let index = 0; index < pending.length; index += 10) {
+    const batch = pending.slice(index, index + 10);
+    results.push(...(await Promise.all(batch.map(({ id }) => deliverNotification(id)))));
+  }
+
+  return {
+    tasksMatched: tasks.length,
+    notificationsCreated: created.count,
+    emailsSent: results.filter((result) => result === "sent").length,
+    emailFailures: results.filter((result) => result === "failed").length,
+  };
+}
+
+export async function ensureDueTomorrowNotifications(input: {
   workspaceId: string;
   memberId: string;
   workspaceSlug: string;
 }): Promise<void> {
-  const now = new Date();
-  const startOfToday = new Date(
-    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()),
-  );
-  const endOfTomorrow = new Date(startOfToday);
-  endOfTomorrow.setUTCDate(endOfTomorrow.getUTCDate() + 2);
-
   try {
-    const tasks = await db.task.findMany({
-      where: {
-        assigneeId: input.memberId,
-        status: { not: "DONE" },
-        dueDate: { gte: startOfToday, lt: endOfTomorrow },
-        project: { workspace: { slug: input.workspaceSlug } },
-      },
-      select: {
-        id: true,
-        title: true,
-        dueDate: true,
-        project: { select: { slug: true } },
-      },
-    });
-    if (tasks.length === 0) return;
-
-    const records = tasks.flatMap((task) => {
-      if (!task.dueDate) return [];
-      const dueDate = task.dueDate.toISOString().slice(0, 10);
-      return [
-        {
-          workspaceId: input.workspaceId,
-          memberId: input.memberId,
-          type: "DUE_SOON" as const,
-          title: "A task is due soon",
-          message: `“${task.title}” is due on ${dueDate}.`,
-          href: `/app/${input.workspaceSlug}/projects/${task.project.slug}`,
-          dedupeKey: `due:${task.id}:${dueDate}`,
-        },
-      ];
-    });
-    if (records.length === 0) return;
-
-    await db.notification.createMany({ data: records, skipDuplicates: true });
-    const pending = await db.notification.findMany({
-      where: {
-        dedupeKey: { in: records.map((record) => record.dedupeKey) },
-        emailSentAt: null,
-        emailError: null,
-      },
-      select: { id: true },
-    });
-    await Promise.all(pending.map(({ id }) => deliverNotification(id)));
+    await sendDueTomorrowNotifications(input);
   } catch (error) {
-    console.error("[ensureDueSoonNotifications]", error);
+    console.error("[ensureDueTomorrowNotifications]", error);
   }
 }
 

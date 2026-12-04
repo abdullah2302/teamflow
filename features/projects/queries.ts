@@ -299,18 +299,19 @@ interface LogRow {
   createdAt: string; // ISO string: JSON-safe, so it can live in the cache
 }
 
-const getActivityLogRows = cachedQuery({
-  name: "getActivityLogRows",
+const getProjectActivityRows = cachedQuery({
+  name: "getProjectActivityRows",
   revalidate: 60,
-  tags: (workspace: string) => [
+  tags: (workspace: string, project: string) => [
     cacheTags.workspace(workspace),
+    cacheTags.project(workspace, project),
     cacheTags.activity(workspace),
   ],
-  run: async (workspace: string): Promise<LogRow[]> => {
+  run: async (workspace: string, project: string): Promise<LogRow[]> => {
     const rows = await db.activityLog.findMany({
-      where: { workspace, project: { not: WORKSPACE_AUDIT_SCOPE } },
+      where: { workspace, project: { equals: project, not: WORKSPACE_AUDIT_SCOPE } },
       orderBy: { createdAt: "desc" },
-      take: 12,
+      take: 50,
     });
     return rows.map((r) => ({
       id: r.id,
@@ -323,8 +324,11 @@ const getActivityLogRows = cachedQuery({
 });
 
 /** Cache the DATA (timestamps); render "x min ago" per request, outside the cache. */
-export async function getActivityLog(workspace: string): Promise<LogEntry[]> {
-  const rows = await getActivityLogRows(workspace);
+export async function getProjectActivityLog(
+  workspace: string,
+  project: string,
+): Promise<LogEntry[]> {
+  const rows = await getProjectActivityRows(workspace, project);
   const now = new Date();
   return rows.map((r) => ({
     id: r.id,

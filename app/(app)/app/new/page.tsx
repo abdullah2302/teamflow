@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 
+import { Icon } from "@/features/icons/Icon";
 import { CreateWorkspaceForm } from "@/features/workspaces/components/CreateWorkspaceForm";
 import { requireUser } from "@/lib/auth";
 
@@ -12,7 +14,8 @@ export default async function NewTeamPage() {
     <div className="bg-grid grid min-h-screen place-items-center px-5 py-12">
       <div className="w-full max-w-md">
         <Link href="/app" className="text-brand text-sm font-bold hover:underline">
-          ← All teams
+          <Icon icon={faArrowLeft} className="mr-1 inline size-3.5" />
+          All teams
         </Link>
         <h1 className="font-display mt-4 text-4xl font-extrabold tracking-tight">
           Create your <span className="marker">team</span>

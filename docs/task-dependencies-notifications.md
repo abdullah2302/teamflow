@@ -13,16 +13,22 @@ TeamFlow creates in-app notifications and attempts to email the recipient for:
 
 - A task assigned to a member, including when its assignee changes.
 - An assigned task becoming unblocked after its dependencies are completed.
-- Assigned tasks due today or tomorrow.
+- Assigned, unfinished tasks one calendar day before their due date.
 
-Due-date alerts are checked when the member opens the Notifications inbox. There is no
-scheduled job in this application, so a due-soon email is not sent until that inbox is
-opened. A due reminder is created once per task and due date. Failed email delivery is
+Due reminders are sent at 09:00 UTC by the daily Vercel Cron job. The Notifications
+inbox also checks for tasks due tomorrow as a fallback. A unique task/date key prevents
+duplicate reminders, and email delivery uses a database claim to prevent concurrent
+cron and inbox checks from sending the same email twice. Failed email delivery is
 recorded in the inbox and can be retried after correcting the SMTP configuration.
+
+Set `CRON_SECRET` in the deployment environment. Vercel sends it as a bearer token when
+calling `/api/cron/due-reminders`. For other hosting providers, schedule a daily
+authorized `GET` request to that endpoint at 09:00 UTC.
 
 Configure these server-side environment variables to enable email:
 
 ```dotenv
+CRON_SECRET=generate-a-long-random-secret
 NOTIFICATION_SMTP_HOST=smtp.example.com
 NOTIFICATION_SMTP_PORT=587
 NOTIFICATION_SMTP_SECURE=false

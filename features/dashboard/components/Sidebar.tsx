@@ -2,9 +2,11 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { faLayerGroup } from "@fortawesome/free-solid-svg-icons";
 
 import { LogoutButton } from "@/features/auth/components/LogoutButton";
 import { getNavItems, isItemActive } from "@/features/dashboard/nav";
+import { Icon } from "@/features/icons/Icon";
 import { cn } from "@/lib/cn";
 
 import { NavIcon } from "./NavIcon";
@@ -20,28 +22,19 @@ export function Sidebar({
   const items = getNavItems(workspace);
 
   return (
-    <aside className="border-edge bg-chrome fixed inset-y-0 left-0 hidden w-64 flex-col border-r-2 text-white lg:flex">
+    <aside className="border-line bg-surface text-ink fixed inset-y-0 left-0 hidden w-64 flex-col border-r lg:flex">
       <Link
         href="/"
         className="font-display flex items-center gap-2 px-6 py-6 text-xl font-extrabold"
       >
-        <span className="border-lime bg-lime text-ink grid size-8 place-items-center rounded-lg border-2">
-          <svg
-            viewBox="0 0 24 24"
-            className="size-5"
-            fill="none"
-            stroke="currentColor"
-            strokeWidth="2.6"
-            strokeLinecap="round"
-          >
-            <path d="M4 8h13m-4-3.5l4 3.5-4 3.5M4 16h16" />
-          </svg>
+        <span className="bg-brand grid size-8 place-items-center rounded-lg text-white">
+          <Icon icon={faLayerGroup} className="size-4" />
         </span>
         TeamFlow
       </Link>
 
-      <div className="mx-4 mb-6 rounded-xl border border-white/15 bg-white/5 px-4 py-3">
-        <p className="text-[11px] font-bold tracking-widest text-white/50 uppercase">
+      <div className="border-line bg-paper mx-4 mb-6 rounded-xl border px-4 py-3">
+        <p className="text-ink-soft text-[11px] font-bold tracking-widest uppercase">
           Workspace
         </p>
         <p className="font-display mt-0.5 text-lg font-bold">{workspaceName}</p>
@@ -58,31 +51,31 @@ export function Sidebar({
               className={cn(
                 "flex items-center gap-3 rounded-xl px-3.5 py-2.5 text-sm font-semibold transition-colors",
                 active
-                  ? "bg-lime text-ink"
-                  : "text-white/70 hover:bg-white/10 hover:text-white",
+                  ? "bg-brand/10 text-brand"
+                  : "text-ink-soft hover:bg-paper hover:text-ink",
               )}
             >
-              <NavIcon path={item.icon} />
+              <NavIcon icon={item.icon} />
               {item.label}
             </Link>
           );
         })}
       </nav>
 
-      <div className="bg-lime text-ink m-4 rounded-2xl p-4">
-        <p className="font-display text-base font-extrabold">Invite your team</p>
-        <p className="mt-1 text-xs leading-relaxed">
+      <div className="border-line bg-brand/5 m-4 rounded-2xl border p-4">
+        <p className="font-display text-ink text-base font-bold">Invite your team</p>
+        <p className="text-ink-soft mt-1 text-xs leading-relaxed">
           Projects move faster with more hands on deck.
         </p>
         <Link
-          href={`/app/${workspace}/team`}
-          className="bg-ink mt-3 inline-block rounded-full px-4 py-1.5 text-xs font-bold text-white"
+          href={`/app/${workspace}/team/invite`}
+          className="btn-brand mt-3 !px-3 !py-1.5 !text-xs"
         >
           Invite people
         </Link>
       </div>
 
-      <LogoutButton className="mx-4 mb-4 w-[calc(100%-2rem)] rounded-xl px-3.5 py-2.5 text-left text-sm font-medium text-white/60 hover:bg-white/10 hover:text-white" />
+      <LogoutButton className="text-ink-soft hover:bg-paper hover:text-ink mx-4 mb-4 w-[calc(100%-2rem)] rounded-xl px-3.5 py-2.5 text-left text-sm font-medium" />
     </aside>
   );
 }

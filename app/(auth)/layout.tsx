@@ -1,25 +1,16 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { faCheck, faLayerGroup } from "@fortawesome/free-solid-svg-icons";
 
-function Logo({ dark = false }: { dark?: boolean }) {
+import { Icon } from "@/features/icons/Icon";
+function Logo() {
   return (
     <Link
       href="/"
       className="font-display inline-flex items-center gap-2 text-2xl font-extrabold"
     >
-      <span
-        className={`grid size-9 place-items-center rounded-lg border-2 ${dark ? "border-lime bg-lime text-ink" : "border-ink bg-lime"}`}
-      >
-        <svg
-          viewBox="0 0 24 24"
-          className="size-5"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.6"
-          strokeLinecap="round"
-        >
-          <path d="M4 8h13m-4-3.5l4 3.5-4 3.5M4 16h16" />
-        </svg>
+      <span className="bg-brand grid size-9 place-items-center rounded-lg text-white">
+        <Icon icon={faLayerGroup} className="size-4" />
       </span>
       TeamFlow
     </Link>
@@ -36,19 +27,16 @@ export default function AuthLayout({ children }: Readonly<{ children: ReactNode 
   return (
     <div className="grid min-h-screen lg:grid-cols-[1fr_1.1fr]">
       <aside className="bg-grid-dark bg-ink hidden flex-col justify-between p-12 text-white lg:flex">
-        <Logo dark />
+        <Logo />
         <div>
-          <h2 className="font-display text-5xl leading-[1.02] font-extrabold">
+          <h2 className="font-display text-5xl leading-[1.02] font-bold">
             Work that actually <span className="text-lime">flows.</span>
           </h2>
           <ul className="mt-8 space-y-3">
             {perks.map((p) => (
               <li key={p} className="flex items-center gap-3 text-lg">
-                <span
-                  aria-hidden="true"
-                  className="bg-lime text-ink grid size-6 place-items-center rounded-full text-sm font-bold"
-                >
-                  ✓
+                <span className="bg-lime text-ink grid size-6 place-items-center rounded-full">
+                  <Icon icon={faCheck} className="size-3" />
                 </span>
                 {p}
               </li>

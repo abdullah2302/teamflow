@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
 
+import { Icon } from "@/features/icons/Icon";
 import { posts } from "@/features/blog/data";
 import { cn } from "@/lib/cn";
 
@@ -48,7 +50,10 @@ export default function BlogPage() {
             </div>
             <div className="self-end text-sm text-white/60 md:text-right">
               {featured.date} · {featured.readTime}
-              <p className="text-lime mt-2 font-bold">Read article →</p>
+              <p className="text-lime mt-2 flex items-center justify-end gap-2 font-bold">
+                Read article
+                <Icon icon={faArrowRight} className="size-3.5" />
+              </p>
             </div>
           </Link>
         )}

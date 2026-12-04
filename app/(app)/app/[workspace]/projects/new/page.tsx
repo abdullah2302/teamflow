@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 
+import { Icon } from "@/features/icons/Icon";
 import { CreateProjectForm } from "@/features/projects/components/CreateProjectForm";
 import { getMembers } from "@/features/workspaces/data";
 import { requireMember } from "@/lib/auth";
@@ -22,7 +24,8 @@ export default async function NewProjectPage({
         href={`/app/${workspace}/projects`}
         className="text-brand text-sm font-bold hover:underline"
       >
-        ← Back to projects
+        <Icon icon={faArrowLeft} className="mr-1 inline size-3.5" />
+        Back to projects
       </Link>
       <h1 className="font-display mt-4 text-4xl font-extrabold tracking-tight sm:text-5xl">
         New <span className="marker">project</span>

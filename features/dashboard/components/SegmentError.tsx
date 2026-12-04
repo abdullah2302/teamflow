@@ -3,6 +3,9 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect } from "react";
+import { faCircleExclamation } from "@fortawesome/free-solid-svg-icons";
+
+import { Icon } from "@/features/icons/Icon";
 
 interface SegmentErrorProps {
   error: Error & { digest?: string };
@@ -20,18 +23,7 @@ export function SegmentError({ error, reset }: SegmentErrorProps) {
   return (
     <div role="alert" className="sticker mx-auto max-w-lg p-8 text-center">
       <span className="border-edge bg-amber text-ink mx-auto grid size-14 place-items-center rounded-full border-2">
-        <svg
-          viewBox="0 0 24 24"
-          className="size-7"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="2.2"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-        >
-          <path d="M12 8v5m0 4h.01M10.3 4l-8 14a2 2 0 001.7 3h16a2 2 0 001.7-3l-8-14a2 2 0 00-3.4 0z" />
-        </svg>
+        <Icon icon={faCircleExclamation} className="size-7" />
       </span>
       <h2 className="font-display mt-5 text-3xl font-extrabold">This page hit a snag</h2>
       <p className="text-ink-soft mt-2">

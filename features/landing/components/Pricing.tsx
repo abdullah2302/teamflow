@@ -2,7 +2,9 @@
 
 import Link from "next/link";
 import { useState } from "react";
+import { faCheck } from "@fortawesome/free-solid-svg-icons";
 
+import { Icon } from "@/features/icons/Icon";
 import { cn } from "@/lib/cn";
 
 const plans = [
@@ -111,9 +113,7 @@ export function Pricing() {
               <ul className="mt-8 flex-1 space-y-3">
                 {p.features.map((f) => (
                   <li key={f} className="flex gap-3 text-[15px] font-medium">
-                    <span aria-hidden="true" className="font-bold">
-                      ✓
-                    </span>
+                    <Icon icon={faCheck} className="text-signal mt-1 size-3.5 shrink-0" />
                     {f}
                   </li>
                 ))}

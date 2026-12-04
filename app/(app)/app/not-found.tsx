@@ -1,5 +1,7 @@
 import Link from "next/link";
+import { faLayerGroup } from "@fortawesome/free-solid-svg-icons";
 
+import { Icon } from "@/features/icons/Icon";
 import { NotFoundView } from "@/features/dashboard/components/NotFoundView";
 
 export default function WorkspaceNotFound() {
@@ -10,7 +12,7 @@ export default function WorkspaceNotFound() {
           href="/"
           className="font-display mb-4 block text-center text-2xl font-extrabold"
         >
-          TeamFlow <span className="text-brand">✦</span>
+          TeamFlow <Icon icon={faLayerGroup} className="text-brand ml-1 inline size-4" />
         </Link>
         <NotFoundView
           title="Workspace not found"

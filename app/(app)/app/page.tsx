@@ -1,8 +1,10 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { faLayerGroup, faPlus } from "@fortawesome/free-solid-svg-icons";
 
 import { claimInvites } from "@/features/auth/claim";
 import { LogoutButton } from "@/features/auth/components/LogoutButton";
+import { Icon } from "@/features/icons/Icon";
 import { getWorkspaceCards } from "@/features/workspaces/data";
 import { requireUser } from "@/lib/auth";
 import { cacheDebugEnabled } from "@/lib/cache";
@@ -27,7 +29,7 @@ export default async function TeamsPage() {
     <div className="bg-grid min-h-screen">
       <header className="border-edge bg-paper/90 flex items-center justify-between border-b-2 px-5 py-4 lg:px-10">
         <Link href="/" className="font-display text-xl font-extrabold">
-          TeamFlow <span className="text-brand">✦</span>
+          TeamFlow <Icon icon={faLayerGroup} className="text-brand ml-1 inline size-4" />
         </Link>
         <div className="flex items-center gap-4">
           <span className="text-ink-soft hidden text-sm sm:inline">{user.email}</span>
@@ -72,7 +74,9 @@ export default async function TeamsPage() {
             className="border-edge hover:bg-lime hover:text-ink grid min-h-40 place-items-center rounded-[1.25rem] border-2 border-dashed p-6 text-center transition-colors"
           >
             <span>
-              <span className="font-display block text-4xl font-extrabold">+</span>
+              <span className="font-display flex justify-center text-4xl font-extrabold">
+                <Icon icon={faPlus} className="size-7" />
+              </span>
               <span className="font-display text-lg font-bold">Create a team</span>
             </span>
           </Link>

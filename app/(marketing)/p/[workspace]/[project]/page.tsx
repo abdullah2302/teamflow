@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 
+import { Icon } from "@/features/icons/Icon";
 import { getPublicProject, listPublicProjectParams } from "@/features/projects/queries";
 import { projectStatusLabel, taskStatusLabel } from "@/features/projects/types";
 import { cn } from "@/lib/cn";
@@ -41,8 +43,12 @@ export default async function PublicProjectPage({ params }: PageProps) {
     <>
       <header className="bg-grid border-ink border-b-2">
         <div className="mx-auto max-w-4xl px-5 py-16 lg:py-24">
-          <Link href="/p" className="btn-outline !px-4 !py-2 text-sm">
-            ← All public projects
+          <Link
+            href="/p"
+            className="btn-outline inline-flex items-center gap-2 !px-4 !py-2 text-sm"
+          >
+            <Icon icon={faArrowLeft} className="size-3.5" />
+            All public projects
           </Link>
           <p className="text-brand mt-8 text-sm font-bold tracking-widest uppercase">
             {project.workspaceName}

@@ -2,10 +2,15 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import {
+  faArrowLeft,
+  faArrowRight,
+  faArrowUpRightFromSquare,
+} from "@fortawesome/free-solid-svg-icons";
 
 import { deleteProject } from "@/features/projects/actions";
+import { Icon } from "@/features/icons/Icon";
 import { AddTaskForm } from "@/features/projects/components/AddTaskForm";
-import { ProjectActivityPanel } from "@/features/projects/components/ProjectActivityPanel";
 import { ProjectAssistantTools } from "@/features/projects/components/ProjectAssistantTools";
 import { ProjectStatsPanel } from "@/features/projects/components/ProjectStatsPanel";
 import { StatsSkeleton } from "@/features/projects/components/StatsSkeleton";
@@ -70,7 +75,8 @@ export default async function ProjectPage({ params }: PageProps) {
         href={`/app/${workspace}/projects`}
         className="text-brand text-sm font-bold hover:underline"
       >
-        ← Back to projects
+        <Icon icon={faArrowLeft} className="mr-1 inline size-3.5" />
+        Back to projects
       </Link>
       <h1 className="font-display mt-4 text-4xl font-extrabold tracking-tight sm:text-5xl">
         <span className="marker">{project.name}</span>
@@ -81,11 +87,19 @@ export default async function ProjectPage({ params }: PageProps) {
       {project.isPublic && (
         <Link
           href={`/p/${workspace}/${project.slug}`}
-          className="border-edge hover:bg-lime hover:text-ink mt-4 inline-block rounded-full border-2 px-4 py-1.5 text-sm font-bold"
+          className="border-edge hover:bg-lime hover:text-ink mt-4 inline-flex items-center gap-2 rounded-full border-2 px-4 py-1.5 text-sm font-bold"
         >
-          View public page →
+          View public page
+          <Icon icon={faArrowUpRightFromSquare} className="size-3.5" />
         </Link>
       )}
+      <Link
+        href={`/app/${workspace}/projects/${project.slug}/activity`}
+        className="border-edge hover:bg-lime hover:text-ink mt-4 inline-flex items-center gap-2 rounded-full border-2 px-4 py-1.5 text-sm font-bold"
+      >
+        View recent changes
+        <Icon icon={faArrowRight} className="size-3.5" />
+      </Link>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="sticker p-6">
@@ -142,13 +156,6 @@ export default async function ProjectPage({ params }: PageProps) {
         members={members}
         asOfDate={new Date().toISOString().slice(0, 10)}
       />
-
-      <h2 className="font-display mt-10 text-2xl font-extrabold">Recent changes</h2>
-      <div className="mt-4">
-        <Suspense fallback={<StatsSkeleton count={2} label="Loading activity log" />}>
-          <ProjectActivityPanel workspace={workspace} />
-        </Suspense>
-      </div>
 
       <details className="border-edge mt-12 max-w-xl rounded-2xl border-2 border-dashed p-5">
         <summary className="font-display cursor-pointer text-lg font-bold">

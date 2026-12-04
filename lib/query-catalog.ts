@@ -70,14 +70,14 @@ export const queryCatalog: QueryCatalogEntry[] = [
       "Slow aggregate streamed behind <Suspense>. Short lifetime because 'overdue' depends on the clock.",
   },
   {
-    name: "getActivityLog",
+    name: "getProjectActivityLog",
     source: P,
     layer: "Data Cache",
     lifetime: "60 s",
-    tags: "ws:<ws>, activity:<ws>",
-    invalidatedBy: "task changes, member changes and workspace changes",
+    tags: "ws:<ws>, project:<ws>:<p>, activity:<ws>",
+    invalidatedBy: "task changes in that project",
     reason:
-      "Shows project activity only; workspace audit events are kept separate. Relative timestamps are computed per request.",
+      "Shows only this project's audit trail on its own route; relative timestamps are computed per request.",
   },
   // ---- public pages: route cache ----
   {

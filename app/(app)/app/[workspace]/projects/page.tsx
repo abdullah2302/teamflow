@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Suspense } from "react";
+import { faPlus } from "@fortawesome/free-solid-svg-icons";
 
+import { Icon } from "@/features/icons/Icon";
 import { ProjectCard } from "@/features/projects/components/ProjectCard";
 import { StatsSkeleton } from "@/features/projects/components/StatsSkeleton";
 import { WorkspaceStatsStrip } from "@/features/projects/components/WorkspaceStatsStrip";
@@ -42,8 +44,12 @@ export default async function ProjectsPage({
           </h1>
           <p className="text-ink-soft mt-3">Every project in this workspace.</p>
         </div>
-        <Link href={`/app/${workspace}/projects/new`} className="btn-brand">
-          + New project
+        <Link
+          href={`/app/${workspace}/projects/new`}
+          className="btn-brand inline-flex items-center gap-2"
+        >
+          <Icon icon={faPlus} className="size-3.5" />
+          New project
         </Link>
       </div>
 

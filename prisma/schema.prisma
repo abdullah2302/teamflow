@@ -138,18 +138,19 @@ enum NotificationType {
 }
 
 model Notification {
-  id          String           @id @default(cuid())
-  workspaceId String
-  memberId    String
-  type        NotificationType
-  title       String
-  message     String
-  href        String
-  dedupeKey   String?          @unique
-  createdAt   DateTime         @default(now())
-  readAt      DateTime?
-  emailSentAt DateTime?
-  emailError  String?
+  id             String           @id @default(cuid())
+  workspaceId    String
+  memberId       String
+  type           NotificationType
+  title          String
+  message        String
+  href           String
+  dedupeKey      String?          @unique
+  createdAt      DateTime         @default(now())
+  readAt         DateTime?
+  emailSentAt    DateTime?
+  emailError     String?
+  emailSendingAt DateTime?
 
   workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
   member    Member    @relation(fields: [memberId], references: [id], onDelete: Cascade)

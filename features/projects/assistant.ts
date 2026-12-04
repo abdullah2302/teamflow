@@ -1,7 +1,5 @@
 import type { ProjectDetail, TaskItem } from "./types";
 
-const actionLanguage =
-  /\b(action item|follow up|need to|should|must|will|assign|build|check|confirm|contact|create|deliver|design|document|fix|investigate|prepare|review|schedule|send|test|update)\b/i;
 const maximumTasksToCompare = 200;
 
 const ignoredWords = new Set([
@@ -40,19 +38,6 @@ function normalized(value: string): string {
 
 function isOverdue(task: TaskItem, now: Date): boolean {
   return task.due !== null && task.due < now.toISOString().slice(0, 10);
-}
-
-export function extractActionItems(notes: string): string[] {
-  const candidates = notes
-    .split(/\r?\n/)
-    .map((line) => line.trim().replace(/^[-*•\d.)\s]+/, ""))
-    .map((line) => line.replace(/^[A-Za-z][A-Za-z0-9 _-]{0,24}:\s*/, "").trim())
-    .filter((line) => line.length >= 8 && actionLanguage.test(line))
-    .map((line) => line.slice(0, 120));
-
-  return [
-    ...new Map(candidates.map((title) => [normalized(title), title])).values(),
-  ].slice(0, 20);
 }
 
 export interface DuplicateTaskPair {

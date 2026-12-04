@@ -2,6 +2,13 @@
 
 import { useSyncExternalStore } from "react";
 import type { ReactNode } from "react";
+import {
+  faCheck,
+  faTriangleExclamation,
+  faXmark,
+} from "@fortawesome/free-solid-svg-icons";
+
+import { Icon } from "@/features/icons/Icon";
 
 // A dependency-free toast system: a tiny module-level store + one <Toaster/> mounted once.
 // Any client component can call pushToast() — e.g. when an optimistic action fails and
@@ -59,11 +66,14 @@ export function Toaster(): ReactNode {
           role="alert"
           className={
             t.tone === "error"
-              ? "border-edge bg-surface text-ink pointer-events-auto flex w-full items-start gap-3 rounded-xl border-2 p-4 text-sm font-semibold shadow-[4px_4px_0_0_var(--color-edge)]"
-              : "bg-lime text-ink pointer-events-auto flex w-full items-start gap-3 rounded-xl border-2 border-black/60 p-4 text-sm font-semibold shadow-[4px_4px_0_0_rgba(0,0,0,0.4)]"
+              ? "border-edge bg-surface text-ink pointer-events-auto flex w-full items-start gap-3 rounded-xl border p-4 text-sm font-semibold shadow-lg"
+              : "border-line bg-lime text-ink pointer-events-auto flex w-full items-start gap-3 rounded-xl border p-4 text-sm font-semibold shadow-lg"
           }
         >
-          <span aria-hidden="true">{t.tone === "error" ? "⚠️" : "✓"}</span>
+          <Icon
+            icon={t.tone === "error" ? faTriangleExclamation : faCheck}
+            className="mt-0.5 size-4 shrink-0"
+          />
           <span className="flex-1">{t.message}</span>
           <button
             type="button"
@@ -71,7 +81,7 @@ export function Toaster(): ReactNode {
             aria-label="Dismiss notification"
             className="text-ink-soft hover:text-ink text-xs font-bold"
           >
-            ✕
+            <Icon icon={faXmark} className="size-3.5" />
           </button>
         </div>
       ))}

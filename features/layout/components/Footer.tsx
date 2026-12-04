@@ -1,6 +1,8 @@
 import Link from "next/link";
+import { faStar } from "@fortawesome/free-solid-svg-icons";
 
 import { siteConfig } from "@/config/site";
+import { Icon } from "@/features/icons/Icon";
 
 const product = [
   { label: "Features", href: "/#features" },
@@ -22,27 +24,18 @@ export function Footer() {
       <div className="mx-auto grid max-w-6xl gap-10 px-5 pt-16 pb-10 md:grid-cols-[2fr_1fr_1fr]">
         <div>
           <p className="font-display text-2xl font-extrabold">
-            {siteConfig.name} <span className="text-lime">✦</span>
+            {siteConfig.name} <Icon icon={faStar} className="text-lime ml-1 size-4" />
           </p>
           <p className="mt-3 max-w-sm text-sm leading-relaxed text-white/65">
             {siteConfig.description}
           </p>
-          <Link
-            href="/signup"
-            className="border-lime bg-lime text-ink mt-6 inline-block rounded-full border-2 px-6 py-2.5 text-sm font-bold"
-          >
+          <Link href="/signup" className="btn-brand mt-6">
             Start free trial
           </Link>
         </div>
         <FooterColumn title="Product" links={product} />
         <FooterColumn title="Company" links={company} />
       </div>
-      <p
-        aria-hidden="true"
-        className="font-display text-center text-[22vw] leading-[0.8] font-extrabold whitespace-nowrap text-white/[0.06] select-none"
-      >
-        TeamFlow
-      </p>
       <div className="border-t border-white/10 py-5 text-center text-sm text-white/50">
         © {new Date().getFullYear()} {siteConfig.name}. All rights reserved.
       </div>

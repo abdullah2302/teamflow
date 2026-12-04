@@ -8,14 +8,12 @@ const columns = [
         t: "Draft launch brief",
         tag: "Planning",
         who: "SK",
-        tilt: "-1.5deg",
         delay: "100ms",
       },
       {
         t: "Review pricing copy",
         tag: "Content",
         who: "OA",
-        tilt: "1deg",
         delay: "250ms",
       },
     ],
@@ -27,17 +25,14 @@ const columns = [
         t: "Onboarding flow v2",
         tag: "Design",
         who: "AN",
-        tilt: "1.5deg",
         delay: "400ms",
       },
-      { t: "Fix invite email bug", tag: "Dev", who: "HR", tilt: "-1deg", delay: "550ms" },
+      { t: "Fix invite email bug", tag: "Dev", who: "HR", delay: "550ms" },
     ],
   },
   {
     title: "Done",
-    cards: [
-      { t: "Dark mode shipped", tag: "Dev", who: "MS", tilt: "-1.5deg", delay: "700ms" },
-    ],
+    cards: [{ t: "Dark mode shipped", tag: "Dev", who: "MS", delay: "700ms" }],
   },
 ];
 
@@ -50,7 +45,7 @@ export function Hero() {
             <span className="bg-signal size-2 rounded-full" />
             Now with workload view
           </p>
-          <h1 className="font-display mt-6 text-6xl leading-[0.95] font-extrabold tracking-tight sm:text-7xl lg:text-[5.5rem]">
+          <h1 className="font-display mt-6 text-6xl leading-[1.02] font-bold tracking-tight sm:text-7xl lg:text-[5.5rem]">
             Work that actually <span className="marker">flows.</span>
           </h1>
           <p className="text-ink-soft mt-6 max-w-lg text-lg leading-relaxed">
@@ -100,10 +95,8 @@ export function Hero() {
                     {col.cards.map((c) => (
                       <div
                         key={c.t}
-                        className="board-card border-ink bg-surface rounded-lg border-2 p-2.5"
-                        style={
-                          { "--tilt": c.tilt, "--delay": c.delay } as React.CSSProperties
-                        }
+                        className="board-card border-line bg-surface rounded-lg border p-2.5 shadow-sm"
+                        style={{ "--delay": c.delay } as React.CSSProperties}
                       >
                         <p className="text-[13px] leading-snug font-semibold">{c.t}</p>
                         <div className="mt-2 flex items-center justify-between">
@@ -122,15 +115,12 @@ export function Hero() {
             </div>
           </div>
 
-          <div
-            className="float border-ink bg-lime absolute -top-5 -left-4 hidden rounded-xl border-2 px-3.5 py-2 text-sm font-bold shadow-[3px_3px_0_0_var(--color-ink)] sm:block"
-            style={{ "--tilt": "-4deg" } as React.CSSProperties}
-          >
+          <div className="float border-line bg-brand/10 text-brand absolute -top-5 -left-4 hidden rounded-xl border px-3.5 py-2 text-sm font-semibold shadow-lg sm:block">
             Sana finished “Launch brief”
           </div>
           <div
-            className="float border-ink bg-surface absolute -right-3 -bottom-5 hidden rounded-xl border-2 px-3.5 py-2 text-sm font-bold shadow-[3px_3px_0_0_var(--color-ink)] sm:block"
-            style={{ "--tilt": "3deg", "--delay": "1.2s" } as React.CSSProperties}
+            className="float border-line bg-surface absolute -right-3 -bottom-5 hidden rounded-xl border px-3.5 py-2 text-sm font-semibold shadow-lg sm:block"
+            style={{ "--delay": "1.2s" } as React.CSSProperties}
           >
             3 tasks due today
           </div>

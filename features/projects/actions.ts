@@ -17,8 +17,8 @@ import { invalidateProjectData, invalidateProjectList } from "./invalidate";
 import {
   createProjectSchema,
   createTaskSchema,
-  draftTaskTitlesSchema,
   editTaskSchema,
+  meetingActionItemsSchema,
   parseMoveColumns,
   taskStatusSchema,
 } from "./schemas";
@@ -285,7 +285,7 @@ export async function createTask(
   return { status: "success", message: "Task added." };
 }
 
-export async function createTasksFromDrafts(
+export async function createTasksFromMeeting(
   workspaceSlug: string,
   projectSlug: string,
   _prev: FormState,
@@ -293,29 +293,29 @@ export async function createTasksFromDrafts(
 ): Promise<FormState> {
   const access = await requireMember(workspaceSlug);
   const values = formValues(formData);
-  let draftTitles: unknown;
+  let actionItems: unknown;
   try {
-    draftTitles = JSON.parse(values.draftsJson ?? "");
+    actionItems = JSON.parse(values.actionItemsJson ?? "");
   } catch {
     return {
       status: "error",
-      message: "The task drafts are invalid. Extract them again and retry.",
+      message: "The action items are invalid. Please review them and try again.",
       values,
     };
   }
 
-  const parsed = draftTaskTitlesSchema.safeParse(draftTitles);
+  const parsed = meetingActionItemsSchema.safeParse(actionItems);
   if (!parsed.success) {
     return {
       status: "error",
-      message: parsed.error.issues[0]?.message ?? "Choose valid task drafts.",
+      message: parsed.error.issues[0]?.message ?? "Add valid action items.",
       values,
     };
   }
 
   const project = await db.project.findFirst({
     where: { slug: projectSlug, workspace: { slug: workspaceSlug } },
-    select: { id: true },
+    select: { id: true, workspaceId: true },
   });
   if (!project)
     return {
@@ -324,48 +324,88 @@ export async function createTasksFromDrafts(
       values,
     };
 
-  try {
-    const bottom = await db.task.aggregate({
-      where: { projectId: project.id, status: "TODO" },
-      _max: { position: true },
+  const assigneeIds = [
+    ...new Set(
+      parsed.data
+        .map((item) => item.assigneeId)
+        .filter((memberId) => memberId.length > 0),
+    ),
+  ];
+  if (assigneeIds.length > 0) {
+    const members = await db.member.findMany({
+      where: { id: { in: assigneeIds }, workspaceId: project.workspaceId },
+      select: { id: true },
     });
-    await db.$transaction(
-      parsed.data.map((title, index) =>
-        db.task.create({
+    if (members.length !== assigneeIds.length)
+      return {
+        status: "error",
+        message: "Choose an owner from this workspace for each action item.",
+        values,
+      };
+  }
+
+  let createdTasks: { title: string; assigneeId: string | null }[];
+  try {
+    createdTasks = await db.$transaction(async (tx) => {
+      const bottom = await tx.task.aggregate({
+        where: { projectId: project.id, status: "TODO" },
+        _max: { position: true },
+      });
+      const created: { title: string; assigneeId: string | null }[] = [];
+      for (const [index, item] of parsed.data.entries()) {
+        const task = await tx.task.create({
           data: {
             projectId: project.id,
-            title,
+            title: item.title,
             status: "TODO",
-            priority: "MEDIUM",
+            priority: item.priority,
+            assigneeId: item.assigneeId || null,
+            dueDate: item.dueDate ? new Date(item.dueDate) : null,
             position: (bottom._max.position ?? -1) + index + 1,
           },
-        }),
-      ),
-    );
+          select: { title: true, assigneeId: true },
+        });
+        created.push(task);
+      }
+      return created;
+    });
   } catch (error) {
-    console.error("[createTasksFromDrafts]", error);
+    console.error("[createTasksFromMeeting]", error);
     return {
       status: "error",
-      message: "Could not add the task drafts. Please try again.",
+      message: "Could not add the action items. Please try again.",
       values,
     };
   }
 
   await Promise.all(
-    parsed.data.map((title) =>
+    createdTasks.flatMap((task) => [
       logActivity(
         workspaceSlug,
         projectSlug,
         access.user.name,
-        "created from meeting notes",
-        title,
+        "created from meeting template",
+        task.title,
       ),
-    ),
+      ...(task.assigneeId
+        ? [
+            notifyTaskAssigned({
+              workspaceId: project.workspaceId,
+              memberId: task.assigneeId,
+              taskTitle: task.title,
+              workspaceSlug,
+              projectSlug,
+            }),
+          ]
+        : []),
+    ]),
   );
-  invalidateProjectData(workspaceSlug, projectSlug, "tasks created from meeting notes");
+  if (createdTasks.some((task) => task.assigneeId))
+    refreshNotificationCount(workspaceSlug);
+  invalidateProjectData(workspaceSlug, projectSlug, "meeting action items created");
   return {
     status: "success",
-    message: `${parsed.data.length} task draft(s) added to the To do column.`,
+    message: `${createdTasks.length} action item(s) added to the To do column.`,
     values,
   };
 }

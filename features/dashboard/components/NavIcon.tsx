@@ -1,22 +1,13 @@
+import type { IconDefinition } from "@fortawesome/fontawesome-svg-core";
+
+import { Icon } from "@/features/icons/Icon";
+
 export function NavIcon({
-  path,
+  icon,
   className = "size-5",
 }: {
-  path: string;
+  icon: IconDefinition;
   className?: string;
 }) {
-  return (
-    <svg
-      viewBox="0 0 24 24"
-      className={className}
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      aria-hidden="true"
-    >
-      <path d={path} />
-    </svg>
-  );
+  return <Icon icon={icon} className={className} />;
 }

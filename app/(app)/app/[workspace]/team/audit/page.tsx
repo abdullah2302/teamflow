@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { faArrowLeft } from "@fortawesome/free-solid-svg-icons";
 
+import { Icon } from "@/features/icons/Icon";
 import { WorkspaceAuditLog } from "@/features/workspaces/components/WorkspaceAuditLog";
 import { getWorkspaceAuditLog } from "@/features/workspaces/data";
 import { requireMember } from "@/lib/auth";
@@ -25,7 +27,8 @@ export default async function WorkspaceAuditPage({ params }: PageProps) {
         href={`/app/${workspace}/team`}
         className="text-brand text-sm font-bold hover:underline"
       >
-        ← Back to team
+        <Icon icon={faArrowLeft} className="mr-1 inline size-3.5" />
+        Back to team
       </Link>
       <p className="text-brand mt-6 text-xs font-bold tracking-widest uppercase">
         Workspace

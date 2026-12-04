@@ -1,9 +1,11 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { faLayerGroup } from "@fortawesome/free-solid-svg-icons";
 
 import { getCachedClock } from "@/features/debug/cached-clock";
 import { invalidateTag, warmCaches } from "@/features/debug/actions";
+import { Icon } from "@/features/icons/Icon";
 import { listWorkspaces } from "@/features/workspaces/data";
 import { requireUser } from "@/lib/auth";
 import { cacheDebugEnabled, cacheTags, getCacheDebugSnapshot } from "@/lib/cache";
@@ -50,7 +52,7 @@ export default async function CacheDebugPage() {
     <div className="bg-grid min-h-screen">
       <header className="border-edge bg-paper/90 flex items-center justify-between border-b-2 px-5 py-4 lg:px-10">
         <Link href="/app" className="font-display text-xl font-extrabold">
-          TeamFlow <span className="text-brand">✦</span>
+          TeamFlow <Icon icon={faLayerGroup} className="text-brand ml-1 inline size-4" />
         </Link>
         <span className="bg-amber text-ink rounded-full px-3 py-1 text-xs font-bold">
           Internal debug page

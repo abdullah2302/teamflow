@@ -10,7 +10,7 @@ import type { NotificationItem } from "../data";
 const typeLabel: Record<NotificationItem["type"], string> = {
   TASK_ASSIGNED: "Task assigned",
   DEPENDENCY_UNBLOCKED: "Dependency cleared",
-  DUE_SOON: "Due soon",
+  DUE_SOON: "Due tomorrow",
 };
 
 export function NotificationInbox({
@@ -39,7 +39,8 @@ export function NotificationInbox({
 
       {notifications.length === 0 ? (
         <p className="text-ink-soft border-edge mt-6 rounded-xl border-2 border-dashed p-6 text-center">
-          You’re all caught up. New task assignments and due-date alerts will appear here.
+          You’re all caught up. New task assignments, dependency updates, and due-date
+          reminders will appear here.
         </p>
       ) : (
         <ul className="divide-line mt-5 divide-y-2">
