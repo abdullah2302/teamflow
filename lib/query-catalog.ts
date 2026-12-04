@@ -15,8 +15,8 @@ export interface QueryCatalogEntry {
   reason: string;
 }
 
-const P = "features/projects/queries.ts";
-const W = "features/workspaces/data.ts";
+const P = "src/server/data/project-queries.ts";
+const W = "src/server/data/workspace-queries.ts";
 const A = "lib/auth.ts";
 
 export const queryCatalog: QueryCatalogEntry[] = [

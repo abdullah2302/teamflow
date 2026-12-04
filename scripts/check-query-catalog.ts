@@ -10,8 +10,8 @@ import { queryCatalog } from "../lib/query-catalog";
 
 const root = join(__dirname, "..");
 const sources = [
-  "features/projects/queries.ts",
-  "features/workspaces/data.ts",
+  "src/server/data/project-queries.ts",
+  "src/server/data/workspace-queries.ts",
   "lib/auth.ts",
   "features/debug/cached-clock.ts",
 ];

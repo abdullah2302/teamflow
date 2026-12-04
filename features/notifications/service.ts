@@ -1,6 +1,19 @@
 import "server-only";
 
-import { db } from "@/lib/db";
+import {
+  claimNotificationEmailDelivery,
+  createDueNotificationRecords,
+  createNotificationRecord,
+  findNotificationForRetry,
+  findPendingEmailNotificationIds,
+  findTasksDueInRange,
+  findUnblockedTasks,
+  getNotificationEmailSentAt,
+  getNotificationEmailPayload,
+  markNotificationEmailFailed,
+  markNotificationEmailSent,
+  resetNotificationEmailError,
+} from "@/server/data/notifications";
 
 import { getUtcTomorrowRange } from "./due-date";
 import { sendNotificationEmail } from "./email";
@@ -20,27 +33,14 @@ type EmailDeliveryResult = "sent" | "failed" | "skipped";
 async function deliverNotification(notificationId: string): Promise<EmailDeliveryResult> {
   const claimedAt = new Date();
   const staleClaimBefore = new Date(claimedAt.getTime() - 10 * 60 * 1000);
-  const claim = await db.notification.updateMany({
-    where: {
-      id: notificationId,
-      emailSentAt: null,
-      emailError: null,
-      OR: [{ emailSendingAt: null }, { emailSendingAt: { lt: staleClaimBefore } }],
-    },
-    data: { emailSendingAt: claimedAt },
+  const claimed = await claimNotificationEmailDelivery({
+    notificationId,
+    claimedAt,
+    staleClaimBefore,
   });
-  if (claim.count !== 1) return "skipped";
+  if (!claimed) return "skipped";
 
-  const notification = await db.notification.findUnique({
-    where: { id: notificationId },
-    select: {
-      id: true,
-      title: true,
-      message: true,
-      href: true,
-      member: { select: { email: true } },
-    },
-  });
+  const notification = await getNotificationEmailPayload(notificationId);
   if (!notification) return "skipped";
 
   try {
@@ -52,29 +52,21 @@ async function deliverNotification(notificationId: string): Promise<EmailDeliver
     });
   } catch (error) {
     console.error("[notification-email]", error);
-    await db.notification.updateMany({
-      where: { id: notification.id, emailSendingAt: claimedAt },
-      data: {
-        emailSendingAt: null,
-        emailError: "Email delivery failed. Check SMTP configuration.",
-      },
-    });
+    await markNotificationEmailFailed(
+      notification.id,
+      claimedAt,
+      "Email delivery failed. Check SMTP configuration.",
+    );
     return "failed";
   }
 
-  await db.notification.updateMany({
-    where: { id: notification.id, emailSendingAt: claimedAt },
-    data: { emailSentAt: new Date(), emailSendingAt: null, emailError: null },
-  });
+  await markNotificationEmailSent(notification.id, claimedAt, new Date());
   return "sent";
 }
 
 async function createNotification(input: NotificationInput): Promise<void> {
   try {
-    const notification = await db.notification.create({
-      data: input,
-      select: { id: true },
-    });
+    const notification = await createNotificationRecord(input);
     await deliverNotification(notification.id);
   } catch (error) {
     console.error("[createNotification]", error);
@@ -107,26 +99,10 @@ export async function notifyUnblockedTasks(input: {
   if (input.completedTaskIds.length === 0) return;
 
   try {
-    const tasks = await db.task.findMany({
-      where: {
-        project: {
-          slug: input.projectSlug,
-          workspace: { slug: input.workspaceSlug },
-        },
-        status: { not: "DONE" },
-        assigneeId: { not: null },
-        dependencies: {
-          some: { dependsOnId: { in: input.completedTaskIds } },
-        },
-      },
-      select: {
-        id: true,
-        title: true,
-        assigneeId: true,
-        dependencies: {
-          select: { dependsOn: { select: { status: true } } },
-        },
-      },
+    const tasks = await findUnblockedTasks({
+      workspaceSlug: input.workspaceSlug,
+      projectSlug: input.projectSlug,
+      completedTaskIds: input.completedTaskIds,
     });
 
     await Promise.all(
@@ -169,29 +145,12 @@ export async function sendDueTomorrowNotifications(
   emailFailures: number;
 }> {
   const { start, end } = getUtcTomorrowRange(new Date());
-  const tasks = await db.task.findMany({
-    where: {
-      assigneeId: scope.memberId ?? { not: null },
-      status: { not: "DONE" },
-      dueDate: { gte: start, lt: end },
-      project: {
-        ...(scope.workspaceId ? { workspaceId: scope.workspaceId } : {}),
-        ...(scope.workspaceSlug ? { workspace: { slug: scope.workspaceSlug } } : {}),
-      },
-    },
-    select: {
-      id: true,
-      title: true,
-      assigneeId: true,
-      dueDate: true,
-      project: {
-        select: {
-          slug: true,
-          workspaceId: true,
-          workspace: { select: { slug: true } },
-        },
-      },
-    },
+  const tasks = await findTasksDueInRange({
+    start,
+    end,
+    workspaceId: scope.workspaceId,
+    memberId: scope.memberId,
+    workspaceSlug: scope.workspaceSlug,
   });
 
   const records = tasks.flatMap((task) => {
@@ -217,18 +176,10 @@ export async function sendDueTomorrowNotifications(
       emailFailures: 0,
     };
 
-  const created = await db.notification.createMany({
-    data: records,
-    skipDuplicates: true,
-  });
-  const pending = await db.notification.findMany({
-    where: {
-      dedupeKey: { in: records.map((record) => record.dedupeKey) },
-      emailSentAt: null,
-      emailError: null,
-    },
-    select: { id: true },
-  });
+  const created = await createDueNotificationRecords(records);
+  const pending = await findPendingEmailNotificationIds(
+    records.flatMap((record) => (record.dedupeKey ? [record.dedupeKey] : [])),
+  );
   const results: EmailDeliveryResult[] = [];
   for (let index = 0; index < pending.length; index += 10) {
     const batch = pending.slice(index, index + 10);
@@ -237,7 +188,7 @@ export async function sendDueTomorrowNotifications(
 
   return {
     tasksMatched: tasks.length,
-    notificationsCreated: created.count,
+    notificationsCreated: created,
     emailsSent: results.filter((result) => result === "sent").length,
     emailFailures: results.filter((result) => result === "failed").length,
   };
@@ -260,21 +211,15 @@ export async function retryNotificationEmail(
   memberId: string,
   workspaceId: string,
 ): Promise<boolean> {
-  const notification = await db.notification.findFirst({
-    where: { id: notificationId, memberId, workspaceId },
-    select: { id: true, emailSentAt: true },
+  const notification = await findNotificationForRetry({
+    notificationId,
+    memberId,
+    workspaceId,
   });
   if (!notification || notification.emailSentAt) return false;
 
-  await db.notification.update({
-    where: { id: notification.id },
-    data: { emailError: null },
-  });
+  await resetNotificationEmailError(notification.id);
   await deliverNotification(notification.id);
 
-  const after = await db.notification.findUnique({
-    where: { id: notification.id },
-    select: { emailSentAt: true },
-  });
-  return Boolean(after?.emailSentAt);
+  return Boolean(await getNotificationEmailSentAt(notification.id));
 }

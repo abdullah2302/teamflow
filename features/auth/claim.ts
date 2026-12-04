@@ -1,7 +1,10 @@
 import "server-only";
 
 import { cacheTags, invalidateTags } from "@/lib/cache";
-import { db } from "@/lib/db";
+import {
+  attachPendingWorkspaceInvites,
+  findPendingWorkspaceInvites,
+} from "@/server/data/workspaces";
 
 import { logWorkspaceActivity } from "@/features/workspaces/audit";
 
@@ -19,20 +22,8 @@ export async function claimInvites(
   if (!user.email || !user.email_confirmed_at) return 0;
   try {
     const email = user.email.toLowerCase();
-    const pending = options.invalidate
-      ? await db.member.findMany({
-          where: { email, userId: null },
-          select: {
-            name: true,
-            email: true,
-            workspace: { select: { slug: true } },
-          },
-        })
-      : [];
-    const result = await db.member.updateMany({
-      where: { email, userId: null },
-      data: { userId: user.id },
-    });
+    const pending = options.invalidate ? await findPendingWorkspaceInvites(email) : [];
+    const claimedCount = await attachPendingWorkspaceInvites(email, user.id);
     if (options.invalidate) {
       await Promise.all(
         pending.map((member) =>
@@ -53,7 +44,7 @@ export async function claimInvites(
         "invitation claimed",
       );
     }
-    return result.count;
+    return claimedCount;
   } catch (error) {
     console.error("[claimInvites]", error);
     return 0;

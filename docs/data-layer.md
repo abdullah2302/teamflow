@@ -1,4 +1,16 @@
-# Data layer (Day 4)
+# Data layer
+
+Runtime Prisma access lives in `src/server/data/*`. These server-only modules expose typed,
+Zod-validated operations for project, task, workspace, notification, audit, and query data.
+Feature actions retain request parsing, authorization, user-facing errors, cache invalidation, and
+redirects; they call the DAL for database work. `lib/db.ts` is the only application module that
+constructs Prisma Client. `prisma/seed.ts` uses a standalone client because it is an offline
+maintenance script, not request-time application code.
+
+The DAL validates identifiers and write payloads before issuing queries. Authorization stays at
+the application boundary: every protected page and action calls `requireMember` before fetching
+team-scoped data, and the DAL scopes mutations by workspace/project relations where applicable.
+Database transactions keep related task/dependency and workspace/member writes atomic.
 
 PostgreSQL + Prisma 7 (`@prisma/adapter-pg`). Models: `Workspace`, `Member`, `Project`, `Task`.
 

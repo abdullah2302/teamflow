@@ -21,6 +21,7 @@ Browser ──cookie──▶ middleware.ts ──▶ refreshes the Supabase ses
 | `middleware.ts`, `lib/supabase/middleware.ts` | Refreshes the session, redirects signed-out and signed-in users.           |
 | `lib/supabase/server.ts`                      | Supabase client for Server Components, Actions and Route Handlers.         |
 | `lib/auth.ts`                                 | `getCurrentUser`, `requireUser`, `requireMember` (the authorization gate). |
+| `src/server/data/workspaces.ts`               | Prisma query behind the per-request workspace membership check.            |
 | `features/auth/actions.ts`                    | `signUp`, `signIn`, `signOut`, `requestPasswordReset`, `updatePassword`.   |
 | `app/auth/confirm/route.ts`                   | Landing page for the links in Supabase emails.                             |
 | `features/auth/claim.ts`                      | Attaches pending invitations to a confirmed account.                       |

@@ -3,7 +3,10 @@
 import { revalidatePath } from "next/cache";
 
 import { requireMember } from "@/lib/auth";
-import { db } from "@/lib/db";
+import {
+  markAllNotificationsRead as markAllNotificationsReadRecord,
+  markOneNotificationRead,
+} from "@/server/data/notifications";
 
 import { retryNotificationEmail } from "./service";
 
@@ -12,28 +15,17 @@ export async function markNotificationRead(
   notificationId: string,
 ): Promise<void> {
   const access = await requireMember(workspaceSlug);
-  await db.notification.updateMany({
-    where: {
-      id: notificationId,
-      workspaceId: access.workspace.id,
-      memberId: access.member.id,
-      readAt: null,
-    },
-    data: { readAt: new Date() },
+  await markOneNotificationRead({
+    notificationId,
+    workspaceId: access.workspace.id,
+    memberId: access.member.id,
   });
   revalidatePath(`/app/${workspaceSlug}`, "layout");
 }
 
 export async function markAllNotificationsRead(workspaceSlug: string): Promise<void> {
   const access = await requireMember(workspaceSlug);
-  await db.notification.updateMany({
-    where: {
-      workspaceId: access.workspace.id,
-      memberId: access.member.id,
-      readAt: null,
-    },
-    data: { readAt: new Date() },
-  });
+  await markAllNotificationsReadRecord(access.workspace.id, access.member.id);
   revalidatePath(`/app/${workspaceSlug}`, "layout");
   revalidatePath(`/app/${workspaceSlug}/notifications`);
 }

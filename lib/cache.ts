@@ -56,6 +56,8 @@ interface CachedQueryDefinition<A extends string[], R> {
   /** Seconds before the entry expires on its own. false = only tags can invalidate it. */
   revalidate: number | false;
   tags: (...args: A) => string[];
+  /** Normalize or reject arguments before constructing a cache key or reading the cache. */
+  validate?: (...args: A) => A;
   run: (...args: A) => Promise<R>;
 }
 
@@ -72,15 +74,23 @@ export function cachedQuery<A extends string[], R>(
   def: CachedQueryDefinition<A, R>,
 ): (...args: A) => Promise<R> {
   return async (...args: A): Promise<R> => {
-    const cacheKey = [def.name, ...(def.version ? [`v${def.version}`] : []), ...args];
+    const validatedArgs = def.validate ? def.validate(...args) : args;
+    const cacheKey = [
+      def.name,
+      ...(def.version ? [`v${def.version}`] : []),
+      ...validatedArgs,
+    ];
     const key = cacheKey.join(" | ");
-    const tags = def.tags(...args);
+    const tags = def.tags(...validatedArgs);
     let regenerated = false;
 
     const entry = await unstable_cache(
       async () => {
         regenerated = true; // only runs on a cache MISS
-        return { value: await def.run(...args), generatedAt: new Date().toISOString() };
+        return {
+          value: await def.run(...validatedArgs),
+          generatedAt: new Date().toISOString(),
+        };
       },
       cacheKey,
       { tags, revalidate: def.revalidate },

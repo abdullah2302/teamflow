@@ -4,7 +4,7 @@ import { z } from "zod";
 
 import type { ProjectResearchState } from "@/features/projects/research-types";
 import { requireMember } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { findProjectIdInWorkspace } from "@/server/data/projects";
 
 const questionSchema = z
   .string()
@@ -49,10 +49,7 @@ export async function researchProject(
     };
   }
 
-  const project = await db.project.findFirst({
-    where: { workspaceId: access.workspace.id, slug: projectSlug },
-    select: { id: true },
-  });
+  const project = await findProjectIdInWorkspace(access.workspace.id, projectSlug);
   if (!project) {
     return {
       status: "error",

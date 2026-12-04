@@ -1,6 +1,6 @@
 import "server-only";
 
-import { db } from "@/lib/db";
+import { countUnreadNotifications, listNotifications } from "@/server/data/notifications";
 
 export interface NotificationItem {
   id: string;
@@ -18,31 +18,14 @@ export async function getUnreadNotificationCount(
   workspaceId: string,
   memberId: string,
 ): Promise<number> {
-  return db.notification.count({
-    where: { workspaceId, memberId, readAt: null },
-  });
+  return countUnreadNotifications(workspaceId, memberId);
 }
 
 export async function getNotifications(
   workspaceId: string,
   memberId: string,
 ): Promise<NotificationItem[]> {
-  const rows = await db.notification.findMany({
-    where: { workspaceId, memberId },
-    orderBy: { createdAt: "desc" },
-    take: 50,
-    select: {
-      id: true,
-      type: true,
-      title: true,
-      message: true,
-      href: true,
-      createdAt: true,
-      readAt: true,
-      emailSentAt: true,
-      emailError: true,
-    },
-  });
+  const rows = await listNotifications(workspaceId, memberId);
 
   return rows.map((row) => ({
     id: row.id,

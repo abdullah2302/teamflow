@@ -4,10 +4,21 @@ import { redirect } from "next/navigation";
 
 import { Prisma } from "@/generated/prisma/client";
 import { requireMember, requireUser } from "@/lib/auth";
-import { db } from "@/lib/db";
 import { fieldErrors, formValues, type FormState } from "@/lib/form";
 import { invalidateMembers, invalidateWorkspace } from "@/features/projects/invalidate";
 import { slugify } from "@/lib/slug";
+import {
+  createWorkspaceMember,
+  createWorkspaceRecord,
+  deletePendingWorkspaceMember,
+  deleteWorkspaceMember,
+  findWorkspaceMember,
+  findWorkspaceMemberForEdit,
+  findWorkspaceMemberForRemoval,
+  isWorkspaceSlugTaken,
+  renameWorkspaceRecord,
+  updateWorkspaceMember,
+} from "@/server/data/workspaces";
 
 import { logWorkspaceActivity } from "./audit";
 import { sendWorkspaceInvitationEmail } from "./invitation-email";
@@ -26,7 +37,7 @@ async function uniqueWorkspaceSlug(name: string): Promise<string> {
   const root = RESERVED_SLUGS.has(base) ? `${base}-team` : base;
   let slug = root;
   let n = 2;
-  while (await db.workspace.findUnique({ where: { slug }, select: { id: true } })) {
+  while (await isWorkspaceSlugTaken(slug)) {
     slug = `${root}-${n++}`;
   }
   return slug;
@@ -46,20 +57,12 @@ export async function createWorkspace(
 
   try {
     // The team and its first member (the signed-in user, as Owner) are created together.
-    await db.workspace.create({
-      data: {
-        name: parsed.data.name,
-        slug,
-        plan: "STARTER",
-        members: {
-          create: {
-            userId: user.id,
-            name: user.name,
-            email: user.email.toLowerCase(),
-            role: "OWNER",
-          },
-        },
-      },
+    await createWorkspaceRecord({
+      name: parsed.data.name,
+      slug,
+      userId: user.id,
+      userName: user.name,
+      email: user.email,
     });
   } catch (error) {
     console.error("[createWorkspace]", error);
@@ -93,10 +96,7 @@ export async function renameWorkspace(
     return { status: "error", errors: fieldErrors(parsed.error), values };
 
   try {
-    await db.workspace.update({
-      where: { id: access.workspace.id },
-      data: { name: parsed.data.name },
-    });
+    await renameWorkspaceRecord(access.workspace.id, parsed.data.name);
   } catch (error) {
     console.error("[renameWorkspace]", error);
     return {
@@ -138,8 +138,11 @@ export async function addMember(
   const { name, email, role } = parsed.data;
   try {
     // userId stays empty until this person signs up (or logs in) with the same confirmed email.
-    await db.member.create({
-      data: { workspaceId: access.workspace.id, name, email, role },
+    await createWorkspaceMember({
+      workspaceId: access.workspace.id,
+      name,
+      email,
+      role,
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -204,10 +207,7 @@ export async function resendInvitation(
     };
   }
 
-  const member = await db.member.findFirst({
-    where: { id: memberId, workspaceId: access.workspace.id },
-    select: { name: true, email: true, userId: true },
-  });
+  const member = await findWorkspaceMember(access.workspace.id, memberId);
   if (!member || member.userId !== null) {
     return {
       status: "error",
@@ -266,10 +266,7 @@ export async function editMember(
   if (!parsed.success)
     return { status: "error", errors: fieldErrors(parsed.error), values };
 
-  const member = await db.member.findFirst({
-    where: { id: memberId, workspaceId: access.workspace.id },
-    select: { id: true, name: true, email: true, role: true },
-  });
+  const member = await findWorkspaceMemberForEdit(access.workspace.id, memberId);
   if (!member)
     return { status: "error", message: "This member no longer exists.", values };
   if (member.role === "OWNER")
@@ -295,9 +292,12 @@ export async function editMember(
   if (changes.length === 0) return { status: "success", message: "No changes to save." };
 
   try {
-    await db.member.update({
-      where: { id: member.id },
-      data: { name, email, role },
+    await updateWorkspaceMember({
+      workspaceId: access.workspace.id,
+      memberId: member.id,
+      name,
+      email,
+      role,
     });
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
@@ -349,16 +349,7 @@ export async function deleteMember(
     };
   }
 
-  const member = await db.member.findFirst({
-    where: { id: memberId, workspaceId: access.workspace.id },
-    select: {
-      id: true,
-      name: true,
-      role: true,
-      userId: true,
-      _count: { select: { ownedProjects: true } },
-    },
-  });
+  const member = await findWorkspaceMemberForRemoval(access.workspace.id, memberId);
   if (!member)
     return {
       status: "error",
@@ -387,7 +378,13 @@ export async function deleteMember(
   }
 
   try {
-    await db.member.delete({ where: { id: member.id } });
+    const deleted = await deleteWorkspaceMember(access.workspace.id, member.id);
+    if (!deleted)
+      return {
+        status: "error",
+        message: "This member no longer exists.",
+        values,
+      };
   } catch (error) {
     if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
       return {
@@ -438,17 +435,7 @@ export async function cancelInvitation(
     };
   }
 
-  const member = await db.member.findFirst({
-    where: { id: memberId, workspaceId: access.workspace.id },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      role: true,
-      userId: true,
-      _count: { select: { ownedProjects: true } },
-    },
-  });
+  const member = await findWorkspaceMemberForRemoval(access.workspace.id, memberId);
   if (!member || member.userId !== null) {
     return {
       status: "error",
@@ -472,14 +459,11 @@ export async function cancelInvitation(
   }
 
   try {
-    const result = await db.member.deleteMany({
-      where: {
-        id: member.id,
-        workspaceId: access.workspace.id,
-        userId: null,
-      },
+    const deleted = await deletePendingWorkspaceMember({
+      memberId: member.id,
+      workspaceId: access.workspace.id,
     });
-    if (result.count === 0) {
+    if (deleted === 0) {
       return {
         status: "error",
         message: "This invitation is no longer pending.",

@@ -3,8 +3,8 @@ import "server-only";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
 
-import { db } from "@/lib/db";
 import { createClient } from "@/lib/supabase/server";
+import { getWorkspaceMemberForUser } from "@/server/data/workspaces";
 
 export interface AuthUser {
   id: string;
@@ -58,14 +58,7 @@ const planLabel = { STARTER: "Starter", TEAM: "Team", BUSINESS: "Business" } as 
  */
 export const requireMember = cache(async (slug: string): Promise<WorkspaceAccess> => {
   const user = await requireUser();
-  const member = await db.member.findFirst({
-    where: { userId: user.id, workspace: { slug } },
-    select: {
-      id: true,
-      role: true,
-      workspace: { select: { id: true, slug: true, name: true, plan: true } },
-    },
-  });
+  const member = await getWorkspaceMemberForUser(user.id, slug);
   if (!member) notFound();
 
   return {

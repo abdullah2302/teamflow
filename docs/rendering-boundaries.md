@@ -5,19 +5,19 @@ or browser APIs. `"use client"` goes on the smallest leaf possible.
 
 ## Server components
 
-| Component / file                                                                          | Why it is a server component                                          |
-| ----------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| `app/layout.tsx`                                                                          | Static shell, fonts and metadata.                                     |
-| `app/(marketing)/layout.tsx`, `Footer`, `Hero`, `Features`, `Faq`, other landing sections | Static markup only.                                                   |
-| `app/(auth)/layout.tsx`, login and signup pages                                           | Markup plus server actions.                                           |
-| `app/(app)/app/[workspace]/layout.tsx`                                                    | Reads params and the `theme` cookie, runs workspace queries.          |
-| `DashboardShell`, `TopBar`                                                                | Composition only. TopBar builds command items on the server.          |
-| Overview, Projects, Project detail, Team, Settings pages                                  | Async data fetching with Prisma.                                      |
-| `StatCard`, `ActivityList`, `ProjectProgress`, `ProjectCard`, `TaskBoard`                 | Presentation of server data. Zero client JS.                          |
-| `WorkspaceStatsStrip`, `ProjectStatsPanel`                                                | Async components that await a promise and stream behind `<Suspense>`. |
-| `app/(marketing)/p/**` (public project pages)                                             | Pre-rendered with `generateStaticParams`, revalidated hourly.         |
-| `features/workspaces/data.ts`, `features/projects/queries.ts`, `lib/db.ts`                | Import `server-only`. Never reach the browser.                        |
-| `loading.tsx`, `PageSkeleton`, `StatsSkeleton`                                            | Static markup.                                                        |
+| Component / file                                                                          | Why it is a server component                                                          |
+| ----------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `app/layout.tsx`                                                                          | Static shell, fonts and metadata.                                                     |
+| `app/(marketing)/layout.tsx`, `Footer`, `Hero`, `Features`, `Faq`, other landing sections | Static markup only.                                                                   |
+| `app/(auth)/layout.tsx`, login and signup pages                                           | Markup plus server actions.                                                           |
+| `app/(app)/app/[workspace]/layout.tsx`                                                    | Reads params and the `theme` cookie, runs workspace queries.                          |
+| `DashboardShell`, `TopBar`                                                                | Composition only. TopBar builds command items on the server.                          |
+| Overview, Projects, Project detail, Team, Settings pages                                  | Async data fetching with Prisma.                                                      |
+| `StatCard`, `ActivityList`, `ProjectProgress`, `ProjectCard`, `TaskBoard`                 | Presentation of server data. Zero client JS.                                          |
+| `WorkspaceStatsStrip`, `ProjectStatsPanel`                                                | Async components that await a promise and stream behind `<Suspense>`.                 |
+| `app/(marketing)/p/**` (public project pages)                                             | Pre-rendered with `generateStaticParams`, revalidated hourly.                         |
+| `src/server/data/*`, `lib/db.ts`                                                          | Import `server-only`. Prisma access is confined to this DAL. Never reach the browser. |
+| `loading.tsx`, `PageSkeleton`, `StatsSkeleton`                                            | Static markup.                                                                        |
 
 ## Client components
 
@@ -35,7 +35,7 @@ or browser APIs. `"use client"` goes on the smallest leaf possible.
 
 ## Rules we follow
 
-1. Client components never import `features/*/data.ts`, `features/*/queries.ts` or `lib/db.ts`.
+1. Client components never import `src/server/data/*`, `features/*/data.ts`, `features/*/queries.ts` or `lib/db.ts`.
    Data flows down as props.
 2. Client components may use `import type` from server modules, and plain files such as
    `features/projects/types.ts` (no `server-only`).
@@ -45,11 +45,11 @@ or browser APIs. `"use client"` goes on the smallest leaf possible.
 
 ## Proving the server-only guard
 
-A client component that imports the queries module:
+A client component that imports a data-access module:
 
 ```tsx
 "use client";
-import { getProjects } from "@/features/projects/queries";
+import { getProjects } from "@/server/data/project-queries";
 export function Bad() {
   return <p>{String(getProjects)}</p>;
 }
@@ -60,7 +60,7 @@ was imported from a page and `next build` failed:
 ```
 Failed to compile.
 
-./features/projects/queries.ts
+./src/server/data/project-queries.ts
 Error: You're importing a component that needs "server-only". That only works in a
 Server Component which is not supported in the pages/ directory.
 ```
