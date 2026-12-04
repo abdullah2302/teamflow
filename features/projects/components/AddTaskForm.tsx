@@ -2,7 +2,11 @@
 
 import { useActionState } from "react";
 
-import { SelectField, TextField } from "@/features/forms/components/Fields";
+import {
+  SelectField,
+  TextAreaField,
+  TextField,
+} from "@/features/forms/components/Fields";
 import { FormMessage } from "@/features/forms/components/FormMessage";
 import { SubmitButton } from "@/features/forms/components/SubmitButton";
 import { initialFormState } from "@/lib/form";
@@ -71,6 +75,14 @@ export function AddTaskForm({
           error={state.errors?.dueDate}
         />
       </div>
+      <TextAreaField
+        label="Description"
+        name="description"
+        rows={3}
+        placeholder="Add context, acceptance criteria, or notes"
+        defaultValue={v?.description}
+        error={state.errors?.description}
+      />
       <TaskDependencySelect
         tasks={tasks}
         selectedIds={v?.dependencyIds?.split(",").filter(Boolean)}

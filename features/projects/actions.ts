@@ -13,6 +13,7 @@ import {
 import {
   createProjectRecord,
   createTaskRecord,
+  createTaskCommentRecord,
   createTasksFromActionItems,
   deleteProjectRecord,
   deleteTaskRecord,
@@ -23,6 +24,7 @@ import {
   findProjectScope,
   findWorkspaceIdBySlug,
   findTaskForDelete,
+  findTaskDetailsRecord,
   findTaskForEdit,
   findTasksForMove,
   isProjectSlugTaken,
@@ -41,8 +43,9 @@ import {
   meetingActionItemsSchema,
   parseMoveColumns,
   taskStatusSchema,
+  taskCommentSchema,
 } from "./schemas";
-import type { ActionResult, TaskStatus } from "./types";
+import type { ActionResult, TaskDetails, TaskStatus } from "./types";
 
 // "crash" is a demo route that always throws; "fail-move" makes moveTasks return an
 // error so the optimistic rollback + toast can be seen. Neither is a real project.
@@ -206,10 +209,12 @@ export async function createTask(
       };
   }
 
+  let taskId: string;
   try {
-    await createTaskRecord({
+    taskId = await createTaskRecord({
       projectId: project.id,
       title,
+      description: parsed.data.description,
       priority,
       assigneeId,
       dueDate,
@@ -239,6 +244,7 @@ export async function createTask(
     access.user.name,
     "created",
     title,
+    taskId,
   );
   invalidateProjectData(workspaceSlug, projectSlug, "task created");
   return { status: "success", message: "Task added." };
@@ -297,7 +303,7 @@ export async function createTasksFromMeeting(
       };
   }
 
-  let createdTasks: { title: string; assigneeId: string | null }[];
+  let createdTasks: { id: string; title: string; assigneeId: string | null }[];
   try {
     createdTasks = await createTasksFromActionItems(project.id, parsed.data);
   } catch (error) {
@@ -317,6 +323,7 @@ export async function createTasksFromMeeting(
         access.user.name,
         "created from meeting template",
         task.title,
+        task.id,
       ),
       ...(task.assigneeId
         ? [
@@ -360,6 +367,7 @@ export async function updateTask(
     .join(",");
   const parsed = editTaskSchema.safeParse({
     ...values,
+    description: values.description ?? "",
     dependencyIds: rawDependencyIds,
   });
   if (!parsed.success)
@@ -405,6 +413,7 @@ export async function updateTask(
       workspace: workspaceSlug,
       project: projectSlug,
       title,
+      description: parsed.data.description,
       priority,
       assigneeId,
       dueDate,
@@ -430,7 +439,14 @@ export async function updateTask(
   }
 
   const what = existing.title === title ? "updated" : `renamed “${existing.title}” to`;
-  await logProjectActivity(workspaceSlug, projectSlug, access.user.name, what, title);
+  await logProjectActivity(
+    workspaceSlug,
+    projectSlug,
+    access.user.name,
+    what,
+    title,
+    existing.id,
+  );
   invalidateProjectData(workspaceSlug, projectSlug, "task updated");
   return { status: "success", message: "Task saved." };
 }
@@ -466,6 +482,7 @@ export async function setTaskStatus(
     access.user.name,
     `moved to ${next.toLowerCase().replace("_", " ")}`,
     task.title,
+    task.id,
   );
   invalidateProjectData(workspaceSlug, projectSlug, "task moved");
 }
@@ -542,6 +559,7 @@ export async function moveTasks(
           access.user.name,
           `moved to ${status.toLowerCase().replace("_", " ")}`,
           t.title,
+          t.id,
         );
     }
   }
@@ -575,7 +593,62 @@ export async function deleteTask(
     access.user.name,
     "deleted",
     task.title,
+    task.id,
   );
   invalidateProjectData(workspaceSlug, projectSlug, "task deleted");
+  return ok;
+}
+
+export async function getTaskDetails(
+  workspaceSlug: string,
+  projectSlug: string,
+  taskId: string,
+): Promise<TaskDetails | null> {
+  await requireMember(workspaceSlug);
+  return findTaskDetailsRecord({
+    taskId,
+    workspace: workspaceSlug,
+    project: projectSlug,
+  });
+}
+
+export async function addTaskComment(
+  workspaceSlug: string,
+  projectSlug: string,
+  taskId: string,
+  body: string,
+): Promise<ActionResult> {
+  const access = await requireMember(workspaceSlug);
+  const parsed = taskCommentSchema.safeParse(body);
+  if (!parsed.success)
+    return fail(parsed.error.issues[0]?.message ?? "Write a valid comment.");
+
+  const task = await findTaskForEdit({
+    taskId,
+    workspace: workspaceSlug,
+    project: projectSlug,
+  });
+  if (!task) return fail("This task no longer exists.");
+
+  try {
+    await createTaskCommentRecord({
+      taskId: task.id,
+      authorName: access.user.name,
+      body: parsed.data,
+    });
+  } catch (error) {
+    console.error("[addTaskComment]", error);
+    return fail("Could not post your comment. Please try again.");
+  }
+
+  await logProjectActivity(
+    workspaceSlug,
+    projectSlug,
+    access.user.name,
+    "commented",
+    task.title,
+    task.id,
+  );
+  invalidateProjectData(workspaceSlug, projectSlug, "task comment added");
   return ok;
 }

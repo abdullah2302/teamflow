@@ -13,6 +13,7 @@ const activityInputSchema = z.object({
   actor: z.string().trim().min(1).max(120),
   action: z.string().trim().min(1).max(160),
   target: z.string().trim().min(1).max(400),
+  taskId: z.string().trim().min(1).max(191).optional(),
 });
 
 export async function logWorkspaceActivity(
@@ -41,6 +42,7 @@ export async function logProjectActivity(
   actor: string,
   action: string,
   target: string,
+  taskId?: string,
 ): Promise<void> {
   const input = parseDataInput(activityInputSchema, {
     workspace,
@@ -48,6 +50,7 @@ export async function logProjectActivity(
     actor,
     action,
     target,
+    ...(taskId ? { taskId } : {}),
   });
   try {
     await db.activityLog.create({ data: input });

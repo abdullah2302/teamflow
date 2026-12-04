@@ -35,11 +35,18 @@ export const createTaskSchema = z.object({
     .trim()
     .min(2, "Task title must be at least 2 characters")
     .max(120, "Keep the title under 120 characters"),
+  description: z.string().trim().max(4000, "Keep the description under 4000 characters"),
   priority: z.enum(["LOW", "MEDIUM", "HIGH"]),
   assigneeId: z.string(), // "" means unassigned
   dueDate: optionalDate,
   dependencyIds,
 });
+
+export const taskCommentSchema = z
+  .string()
+  .trim()
+  .min(1, "Write a comment before posting.")
+  .max(2000, "Keep comments under 2000 characters.");
 
 export const meetingActionItemsSchema = z
   .array(

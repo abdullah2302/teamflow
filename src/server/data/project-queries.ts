@@ -119,7 +119,7 @@ export const getProject = cachedQuery({
 // need the project id from getProject() and both can run at the same time.
 export const getProjectTasks = cachedQuery({
   name: "getProjectTasks",
-  version: 2,
+  version: 3,
   revalidate: 300,
   validate: (workspace: string, slug: string): [string, string] => [
     parseDataInput(workspaceSlugSchema, workspace),
@@ -137,6 +137,7 @@ export const getProjectTasks = cachedQuery({
       select: {
         id: true,
         title: true,
+        description: true,
         status: true,
         priority: true,
         dueDate: true,
@@ -152,6 +153,7 @@ export const getProjectTasks = cachedQuery({
     return rows.map((t) => ({
       id: t.id,
       title: t.title,
+      description: t.description,
       status: t.status,
       priority: t.priority,
       assignee: t.assignee?.name ?? null,

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { meetingActionItemsSchema } from "./schemas";
+import { createTaskSchema, meetingActionItemsSchema, taskCommentSchema } from "./schemas";
 
 test("accepts manually entered action items with task details", () => {
   const parsed = meetingActionItemsSchema.safeParse([
@@ -14,6 +14,28 @@ test("accepts manually entered action items with task details", () => {
   ]);
 
   assert.equal(parsed.success, true);
+});
+
+test("trims valid comments and rejects blank or oversized comments", () => {
+  assert.equal(taskCommentSchema.parse("  Looks good.  "), "Looks good.");
+  assert.equal(taskCommentSchema.safeParse("   ").success, false);
+  assert.equal(taskCommentSchema.safeParse("x".repeat(2001)).success, false);
+});
+
+test("accepts an optional task description and enforces its limit", () => {
+  const task = {
+    title: "Plan the release",
+    description: "",
+    priority: "MEDIUM",
+    assigneeId: "",
+    dueDate: "",
+    dependencyIds: [],
+  };
+  assert.equal(createTaskSchema.safeParse(task).success, true);
+  assert.equal(
+    createTaskSchema.safeParse({ ...task, description: "x".repeat(4001) }).success,
+    false,
+  );
 });
 
 test("rejects empty task titles and more than twenty action items", () => {

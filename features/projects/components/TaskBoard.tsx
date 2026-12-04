@@ -1,6 +1,12 @@
 "use client";
 
-import { useState, useTransition, useOptimistic, useActionState } from "react";
+import {
+  useCallback,
+  useState,
+  useTransition,
+  useOptimistic,
+  useActionState,
+} from "react";
 import {
   DndContext,
   DragOverlay,
@@ -27,20 +33,28 @@ import { CSS } from "@dnd-kit/utilities";
 import {
   faArrowLeft,
   faArrowRight,
+  faCircleInfo,
   faGripVertical,
   faPen,
   faTrashCan,
 } from "@fortawesome/free-solid-svg-icons";
 
-import { SelectField, TextField } from "@/features/forms/components/Fields";
+import {
+  SelectField,
+  TextAreaField,
+  TextField,
+} from "@/features/forms/components/Fields";
 import { FormMessage } from "@/features/forms/components/FormMessage";
 import { SubmitButton } from "@/features/forms/components/SubmitButton";
 import { Icon } from "@/features/icons/Icon";
 import { cn } from "@/lib/cn";
 import { initialFormState } from "@/lib/form";
+import { fieldClass } from "@/lib/ui";
 
 import { deleteTask, moveTasks, setTaskStatus, updateTask } from "../actions";
+import { emptyTaskFilters, filterTasks, type TaskFilters } from "../task-filters";
 import { TaskDependencySelect } from "./TaskDependencySelect";
+import { TaskDetailPanel } from "./TaskDetailPanel";
 import {
   taskStatusLabel,
   taskStatusOrder,
@@ -110,11 +124,25 @@ interface TaskBoardProps {
 export function TaskBoard({ tasks, workspace, projectSlug, members }: TaskBoardProps) {
   const [pending, startTransition] = useTransition();
   const [activeId, setActiveId] = useState<string | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [filters, setFilters] = useState<TaskFilters>(emptyTaskFilters);
+  const closeTaskDetails = useCallback(() => setSelectedTaskId(null), []);
   const serverColumns = toColumns(tasks);
 
   // Optimistic board: drags update it immediately; a failed Server Action rolls it
   // back to the last server-truth snapshot and shows a toast.
   const [columns, applyMove] = useOptimistic(serverColumns);
+  const matchingTasks = filterTasks(
+    taskStatusOrder.flatMap((status) => columns[status]),
+    filters,
+  );
+  const matchingTaskIds = new Set(matchingTasks.map((task) => task.id));
+  const filtersActive = Object.values(filters).some(Boolean);
+  const assignees = [
+    ...new Set(
+      tasks.map((task) => task.assignee).filter((name): name is string => !!name),
+    ),
+  ].sort((a, b) => a.localeCompare(b));
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
@@ -218,7 +246,7 @@ export function TaskBoard({ tasks, workspace, projectSlug, members }: TaskBoardP
 
   return (
     <DndContext
-      sensors={sensors}
+      sensors={filtersActive ? [] : sensors}
       collisionDetection={collisionDetection}
       onDragStart={onDragStart}
       onDragOver={onDragOver}
@@ -228,24 +256,165 @@ export function TaskBoard({ tasks, workspace, projectSlug, members }: TaskBoardP
         startTransition(() => applyMove(cloneColumns(serverColumns)));
       }}
     >
+      <div
+        role="search"
+        aria-label={`Filter ${projectSlug} tasks`}
+        className="border-line bg-surface mb-5 grid gap-3 rounded-xl border p-4 sm:grid-cols-2 xl:grid-cols-5"
+      >
+        <div>
+          <label htmlFor={`task-search-${projectSlug}`} className="text-sm font-bold">
+            Search tasks
+          </label>
+          <input
+            id={`task-search-${projectSlug}`}
+            type="search"
+            value={filters.query}
+            onChange={(event) =>
+              setFilters((current) => ({ ...current, query: event.target.value }))
+            }
+            placeholder="Title, description, assignee"
+            className={fieldClass}
+          />
+        </div>
+        <FilterSelect
+          id={`task-status-${projectSlug}`}
+          label="Status"
+          value={filters.status}
+          onChange={(value) =>
+            setFilters((current) => ({
+              ...current,
+              status: value as TaskFilters["status"],
+            }))
+          }
+          options={[
+            { value: "", label: "All statuses" },
+            ...taskStatusOrder.map((status) => ({
+              value: status,
+              label: taskStatusLabel[status],
+            })),
+          ]}
+        />
+        <FilterSelect
+          id={`task-priority-${projectSlug}`}
+          label="Priority"
+          value={filters.priority}
+          onChange={(value) =>
+            setFilters((current) => ({
+              ...current,
+              priority: value as TaskFilters["priority"],
+            }))
+          }
+          options={[
+            { value: "", label: "All priorities" },
+            { value: "HIGH", label: "High" },
+            { value: "MEDIUM", label: "Medium" },
+            { value: "LOW", label: "Low" },
+          ]}
+        />
+        <FilterSelect
+          id={`task-assignee-${projectSlug}`}
+          label="Assignee"
+          value={filters.assignee}
+          onChange={(value) => setFilters((current) => ({ ...current, assignee: value }))}
+          options={[
+            { value: "", label: "Anyone" },
+            { value: "__unassigned__", label: "Unassigned" },
+            ...assignees.map((assignee) => ({
+              value: assignee,
+              label: assignee,
+            })),
+          ]}
+        />
+        <FilterSelect
+          id={`task-due-${projectSlug}`}
+          label="Due date"
+          value={filters.due}
+          onChange={(value) =>
+            setFilters((current) => ({
+              ...current,
+              due: value as TaskFilters["due"],
+            }))
+          }
+          options={[
+            { value: "", label: "Any date" },
+            { value: "OVERDUE", label: "Overdue" },
+            { value: "NO_DATE", label: "No due date" },
+          ]}
+        />
+        {filtersActive && (
+          <button
+            type="button"
+            onClick={() => setFilters(emptyTaskFilters)}
+            className="text-brand w-fit text-sm font-bold hover:underline sm:col-span-2 xl:col-span-5"
+          >
+            Clear filters · {matchingTasks.length} matching
+          </button>
+        )}
+      </div>
       <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
         {taskStatusOrder.map((status) => (
           <BoardColumn
             key={status}
             status={status}
-            items={columns[status]}
+            items={columns[status].filter((task) => matchingTaskIds.has(task.id))}
             pending={pending}
             workspace={workspace}
             projectSlug={projectSlug}
             members={members}
             allTasks={tasks}
+            allowDrag={!filtersActive}
+            filtersActive={filtersActive}
+            onOpenDetails={setSelectedTaskId}
           />
         ))}
       </div>
       <DragOverlay>
         {activeTask ? <TaskCardView task={activeTask} dragging /> : null}
       </DragOverlay>
+      {selectedTaskId && (
+        <TaskDetailPanel
+          key={selectedTaskId}
+          workspace={workspace}
+          projectSlug={projectSlug}
+          taskId={selectedTaskId}
+          onClose={closeTaskDetails}
+        />
+      )}
     </DndContext>
+  );
+}
+
+function FilterSelect({
+  id,
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+}) {
+  return (
+    <div>
+      <label htmlFor={id} className="text-sm font-bold">
+        {label}
+      </label>
+      <select
+        id={id}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className={fieldClass}
+      >
+        {options.map((option) => (
+          <option key={`${id}-${option.value}`} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+    </div>
   );
 }
 
@@ -259,6 +428,9 @@ interface BoardColumnProps {
   projectSlug: string;
   members: { id: string; name: string }[];
   allTasks: TaskItem[];
+  allowDrag: boolean;
+  filtersActive: boolean;
+  onOpenDetails: (taskId: string) => void;
 }
 
 function BoardColumn({
@@ -269,6 +441,9 @@ function BoardColumn({
   projectSlug,
   members,
   allTasks,
+  allowDrag,
+  filtersActive,
+  onOpenDetails,
 }: BoardColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: `col-${status}` });
 
@@ -308,11 +483,13 @@ function BoardColumn({
               projectSlug={projectSlug}
               members={members}
               allTasks={allTasks}
+              allowDrag={allowDrag}
+              onOpenDetails={onOpenDetails}
             />
           ))}
           {items.length === 0 && (
             <li className="text-ink-soft border-edge rounded-lg border-2 border-dashed px-2 py-4 text-center text-xs">
-              Nothing here — drop a card.
+              {filtersActive ? "No matching tasks." : "Nothing here — drop a card."}
             </li>
           )}
         </ul>
@@ -329,6 +506,8 @@ interface SortableTaskProps {
   projectSlug: string;
   members: { id: string; name: string }[];
   allTasks: TaskItem[];
+  allowDrag: boolean;
+  onOpenDetails: (taskId: string) => void;
 }
 
 function SortableTask({
@@ -337,10 +516,13 @@ function SortableTask({
   projectSlug,
   members,
   allTasks,
+  allowDrag,
+  onOpenDetails,
 }: SortableTaskProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({
       id: `task-${task.id}`,
+      disabled: !allowDrag,
     });
 
   const style = {
@@ -365,7 +547,12 @@ function SortableTask({
         <button
           type="button"
           aria-label={`Drag ${task.title}`}
-          className="text-ink-soft hover:text-ink flex w-full cursor-grab touch-none items-center gap-2 rounded-t-xl px-3 pt-2 pb-1 text-left text-[10px] font-bold uppercase active:cursor-grabbing"
+          disabled={!allowDrag}
+          className={cn(
+            "text-ink-soft hover:text-ink flex w-full items-center gap-2 rounded-t-xl px-3 pt-2 pb-1 text-left text-[10px] font-bold uppercase",
+            allowDrag && "cursor-grab touch-none active:cursor-grabbing",
+            !allowDrag && "cursor-not-allowed opacity-50",
+          )}
           {...attributes}
           {...listeners}
         >
@@ -376,6 +563,14 @@ function SortableTask({
         </button>
         <TaskCardView task={task} />
         <div className="border-line flex items-center gap-1.5 border-t-2 px-3 py-2">
+          <button
+            type="button"
+            className={moveButton}
+            aria-label={`View details for ${task.title}`}
+            onClick={() => onOpenDetails(task.id)}
+          >
+            <Icon icon={faCircleInfo} className="size-3.5" />
+          </button>
           {prev && (
             <form action={() => move(prev)}>
               <button
@@ -493,6 +688,7 @@ function editValuesOf(
   const assignee = members.find((m) => m.name === task.assignee);
   return {
     title: task.title,
+    description: task.description,
     priority: task.priority,
     assigneeId: assignee?.id ?? "",
     dueDate: task.due ?? "",
@@ -528,6 +724,15 @@ function EditTaskDialog({
         defaultValue={v?.title ?? initial.title}
         error={state.errors?.title}
       />
+      <div className="mt-3">
+        <TextAreaField
+          label="Description"
+          name="description"
+          rows={3}
+          defaultValue={v?.description ?? initial.description}
+          error={state.errors?.description}
+        />
+      </div>
       <div className="mt-3">
         <SelectField
           label="Priority"

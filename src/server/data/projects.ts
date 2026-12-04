@@ -2,7 +2,9 @@ import "server-only";
 
 import { z } from "zod";
 
+import type { TaskDetails } from "@/features/projects/types";
 import { db } from "@/lib/db";
+import { isoDate } from "@/lib/format";
 import { parseDataInput } from "@/server/data/validation";
 
 const workspaceSlug = z.string().trim().min(1).max(80);
@@ -171,15 +173,17 @@ export async function findProjectDependencyGraph(
 export async function createTaskRecord(input: {
   projectId: string;
   title: string;
+  description: string;
   priority: "LOW" | "MEDIUM" | "HIGH";
   assigneeId: string;
   dueDate: string;
   dependencyIds: string[];
-}): Promise<void> {
+}): Promise<string> {
   const data = parseDataInput(
     z.object({
       projectId: id,
       title: z.string().trim().min(2).max(120),
+      description: z.string().trim().max(4000),
       priority: taskPriority,
       assigneeId: z.string().max(191),
       dueDate: dateInput,
@@ -187,7 +191,7 @@ export async function createTaskRecord(input: {
     }),
     input,
   );
-  await db.$transaction(async (tx) => {
+  return db.$transaction(async (tx) => {
     const bottom = await tx.task.aggregate({
       where: { projectId: data.projectId, status: "TODO" },
       _max: { position: true },
@@ -196,6 +200,7 @@ export async function createTaskRecord(input: {
       data: {
         projectId: data.projectId,
         title: data.title,
+        description: data.description,
         priority: data.priority,
         assigneeId: data.assigneeId || null,
         dueDate: data.dueDate ? new Date(data.dueDate) : null,
@@ -211,6 +216,7 @@ export async function createTaskRecord(input: {
         })),
       });
     }
+    return created.id;
   });
 }
 
@@ -229,7 +235,7 @@ const actionItemsSchema = z
 export async function createTasksFromActionItems(
   projectId: string,
   actionItems: z.input<typeof actionItemsSchema>,
-): Promise<{ title: string; assigneeId: string | null }[]> {
+): Promise<{ id: string; title: string; assigneeId: string | null }[]> {
   const input = parseDataInput(
     z.object({ projectId: id, actionItems: actionItemsSchema }),
     { projectId, actionItems },
@@ -239,7 +245,7 @@ export async function createTasksFromActionItems(
       where: { projectId: input.projectId, status: "TODO" },
       _max: { position: true },
     });
-    const created: { title: string; assigneeId: string | null }[] = [];
+    const created: { id: string; title: string; assigneeId: string | null }[] = [];
     for (const [index, item] of input.actionItems.entries()) {
       const task = await tx.task.create({
         data: {
@@ -251,7 +257,7 @@ export async function createTasksFromActionItems(
           dueDate: item.dueDate ? new Date(item.dueDate) : null,
           position: (bottom._max.position ?? -1) + index + 1,
         },
-        select: { title: true, assigneeId: true },
+        select: { id: true, title: true, assigneeId: true },
       });
       created.push(task);
     }
@@ -282,6 +288,92 @@ export async function findTaskForEdit(input: {
   });
 }
 
+export async function findTaskDetailsRecord(input: {
+  taskId: string;
+  workspace: string;
+  project: string;
+}): Promise<TaskDetails | null> {
+  const data = parseDataInput(
+    z.object({ taskId: id, workspace: workspaceSlug, project: projectSlug }),
+    input,
+  );
+  const task = await db.task.findFirst({
+    where: {
+      id: data.taskId,
+      project: { slug: data.project, workspace: { slug: data.workspace } },
+    },
+    select: {
+      id: true,
+      title: true,
+      description: true,
+      status: true,
+      priority: true,
+      dueDate: true,
+      position: true,
+      createdAt: true,
+      assignee: { select: { name: true } },
+      dependencies: {
+        select: {
+          dependsOn: { select: { id: true, title: true, status: true } },
+        },
+      },
+      comments: {
+        orderBy: { createdAt: "asc" },
+        select: { id: true, authorName: true, body: true, createdAt: true },
+      },
+    },
+  });
+  if (!task) return null;
+
+  const activity = await db.activityLog.findMany({
+    where: {
+      workspace: data.workspace,
+      project: data.project,
+      taskId: data.taskId,
+    },
+    orderBy: { createdAt: "desc" },
+    take: 30,
+    select: { id: true, actor: true, action: true, target: true, createdAt: true },
+  });
+
+  return {
+    id: task.id,
+    title: task.title,
+    description: task.description,
+    status: task.status,
+    priority: task.priority,
+    assignee: task.assignee?.name ?? null,
+    due: isoDate(task.dueDate),
+    position: task.position,
+    dependencies: task.dependencies.map(({ dependsOn }) => dependsOn),
+    createdAt: task.createdAt.toISOString(),
+    comments: task.comments.map((comment) => ({
+      ...comment,
+      createdAt: comment.createdAt.toISOString(),
+    })),
+    activity: activity.map((entry) => ({
+      ...entry,
+      createdAt: entry.createdAt.toISOString(),
+    })),
+  };
+}
+
+export async function createTaskCommentRecord(input: {
+  taskId: string;
+  authorName: string;
+  body: string;
+}): Promise<void> {
+  const data = parseDataInput(
+    z.object({
+      taskId: id,
+      authorName: z.string().trim().min(1).max(120),
+      body: z.string().trim().min(1).max(2000),
+    }),
+    input,
+  );
+  await db.taskComment.create({ data });
+}
+
 export async function findMemberInProjectWorkspace(
   projectId: string,
   memberId: string,
@@ -304,6 +396,7 @@ export async function updateTaskRecord(input: {
   workspace: string;
   project: string;
   title: string;
+  description: string;
   priority: "LOW" | "MEDIUM" | "HIGH";
   assigneeId: string;
   dueDate: string;
@@ -315,6 +408,7 @@ export async function updateTaskRecord(input: {
       workspace: workspaceSlug,
       project: projectSlug,
       title: z.string().trim().min(2).max(120),
+      description: z.string().trim().max(4000),
       priority: taskPriority,
       assigneeId: z.string().max(191),
       dueDate: dateInput,
@@ -330,6 +424,7 @@ export async function updateTaskRecord(input: {
       },
       data: {
         title: data.title,
+        description: data.description,
         priority: data.priority,
         assigneeId: data.assigneeId || null,
         dueDate: data.dueDate ? new Date(data.dueDate) : null,

@@ -17,6 +17,12 @@ export const taskStatusLabel: Record<TaskStatus, string> = {
   DONE: "Done",
 };
 
+export const taskPriorityLabel: Record<TaskPriority, string> = {
+  LOW: "Low",
+  MEDIUM: "Medium",
+  HIGH: "High",
+};
+
 export const taskStatusOrder: TaskStatus[] = ["TODO", "IN_PROGRESS", "REVIEW", "DONE"];
 
 export interface ProjectSummary {
@@ -34,6 +40,7 @@ export interface ProjectSummary {
 export interface TaskItem {
   id: string;
   title: string;
+  description: string;
   status: TaskStatus;
   priority: TaskPriority;
   assignee: string | null;
@@ -43,9 +50,22 @@ export interface TaskItem {
   position: number;
 }
 
+export interface TaskDetails extends TaskItem {
+  createdAt: string;
+  comments: { id: string; authorName: string; body: string; createdAt: string }[];
+  activity: {
+    id: string;
+    actor: string;
+    action: string;
+    target: string;
+    createdAt: string;
+  }[];
+}
+
 /** What a task editor needs to prefill its fields. */
 export interface TaskEditValues {
   title: string;
+  description: string;
   priority: TaskPriority;
   assigneeId: string; // "" = unassigned
   dueDate: string; // yyyy-mm-dd or ""
