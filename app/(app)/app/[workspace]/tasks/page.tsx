@@ -3,7 +3,12 @@ import Link from "next/link";
 
 import { AddTaskForm } from "@/features/projects/components/AddTaskForm";
 import { TaskBoard } from "@/features/projects/components/TaskBoard";
-import { getProjectTasks, getProjects } from "@/features/projects/queries";
+import { WorkspaceLabelManager } from "@/features/projects/components/TaskLabels";
+import {
+  getProjectTasks,
+  getProjects,
+  getWorkspaceLabels,
+} from "@/features/projects/queries";
 import { getMembers } from "@/features/workspaces/data";
 import { requireMember } from "@/lib/auth";
 
@@ -17,9 +22,10 @@ export default async function TasksPage({
   const { workspace } = await params;
   await requireMember(workspace);
 
-  const [projects, members] = await Promise.all([
+  const [projects, members, labels] = await Promise.all([
     getProjects(workspace),
     getMembers(workspace),
+    getWorkspaceLabels(workspace),
   ]);
   const tasksByProject = await Promise.all(
     projects.map(async (project) => ({
@@ -38,6 +44,8 @@ export default async function TasksPage({
       <p className="text-ink-soft mt-3">
         Create and manage tasks across your workspace projects.
       </p>
+
+      <WorkspaceLabelManager workspace={workspace} labels={labels} />
 
       {tasksByProject.length === 0 ? (
         <div className="sticker mt-8 max-w-xl p-8">
@@ -77,6 +85,7 @@ export default async function TasksPage({
                   projectSlug={project.slug}
                   members={taskMembers}
                   tasks={tasks}
+                  labels={labels}
                 />
               </div>
               <div className="mt-6">
@@ -85,6 +94,7 @@ export default async function TasksPage({
                   workspace={workspace}
                   projectSlug={project.slug}
                   members={taskMembers}
+                  labels={labels}
                 />
               </div>
             </section>

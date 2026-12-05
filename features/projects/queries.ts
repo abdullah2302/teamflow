@@ -6,6 +6,7 @@ export {
   getProjectStats,
   getProjectTasks,
   getProjects,
+  getWorkspaceLabels,
   getPublicProject,
   getWorkspaceStats,
   listPublicProjectParams,

@@ -1,7 +1,12 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { createTaskSchema, meetingActionItemsSchema, taskCommentSchema } from "./schemas";
+import {
+  createTaskSchema,
+  meetingActionItemsSchema,
+  taskCommentSchema,
+  workspaceLabelSchema,
+} from "./schemas";
 
 test("accepts manually entered action items with task details", () => {
   const parsed = meetingActionItemsSchema.safeParse([
@@ -29,11 +34,23 @@ test("accepts an optional task description and enforces its limit", () => {
     priority: "MEDIUM",
     assigneeId: "",
     dueDate: "",
+    labelIds: [],
     dependencyIds: [],
   };
   assert.equal(createTaskSchema.safeParse(task).success, true);
   assert.equal(
     createTaskSchema.safeParse({ ...task, description: "x".repeat(4001) }).success,
+    false,
+  );
+});
+
+test("trims workspace label names and accepts only supported colors", () => {
+  assert.deepEqual(workspaceLabelSchema.parse({ name: "  Bug  ", color: "ROSE" }), {
+    name: "Bug",
+    color: "ROSE",
+  });
+  assert.equal(
+    workspaceLabelSchema.safeParse({ name: "x", color: "RED" }).success,
     false,
   );
 });

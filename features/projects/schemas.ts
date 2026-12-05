@@ -16,6 +16,23 @@ const dependencyIds = z
     "A dependency was selected more than once.",
   );
 
+const labelIds = z
+  .array(z.string().min(1))
+  .max(20, "A task can have at most 20 labels.")
+  .refine(
+    (ids) => new Set(ids).size === ids.length,
+    "A label was selected more than once.",
+  );
+
+export const workspaceLabelSchema = z.object({
+  name: z
+    .string()
+    .trim()
+    .min(2, "Label names must be at least 2 characters.")
+    .max(32, "Keep label names under 32 characters."),
+  color: z.enum(["VIOLET", "BLUE", "LIME", "AMBER", "ROSE", "SLATE"]),
+});
+
 export const createProjectSchema = z.object({
   name: z
     .string()
@@ -39,6 +56,7 @@ export const createTaskSchema = z.object({
   priority: z.enum(["LOW", "MEDIUM", "HIGH"]),
   assigneeId: z.string(), // "" means unassigned
   dueDate: optionalDate,
+  labelIds,
   dependencyIds,
 });
 

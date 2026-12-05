@@ -8,6 +8,7 @@ import { Icon } from "@/features/icons/Icon";
 import { getTaskDetails, addTaskComment } from "@/features/projects/actions";
 import {
   taskPriorityLabel,
+  taskLabelColorClass,
   taskStatusLabel,
   type TaskDetails,
 } from "@/features/projects/types";
@@ -169,6 +170,19 @@ export function TaskDetailPanel({
                 <Detail label="Assignee" value={task.assignee ?? "Unassigned"} />
                 <Detail label="Due date" value={task.due ?? "Not set"} />
               </dl>
+
+              {task.labels.length > 0 && (
+                <section aria-label="Task labels" className="flex flex-wrap gap-2">
+                  {task.labels.map((label) => (
+                    <span
+                      key={label.id}
+                      className={`rounded-full px-3 py-1 text-xs font-bold ${taskLabelColorClass[label.color]}`}
+                    >
+                      {label.name}
+                    </span>
+                  ))}
+                </section>
+              )}
 
               <section aria-labelledby={`${headingId}-description`}>
                 <h3

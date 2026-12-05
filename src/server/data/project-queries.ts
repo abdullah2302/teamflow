@@ -20,6 +20,7 @@ import {
   type ProjectSummary,
   type PublicProject,
   type LogEntry,
+  type TaskLabel,
   type TaskItem,
   type WorkspaceStats,
 } from "@/features/projects/types";
@@ -119,7 +120,7 @@ export const getProject = cachedQuery({
 // need the project id from getProject() and both can run at the same time.
 export const getProjectTasks = cachedQuery({
   name: "getProjectTasks",
-  version: 3,
+  version: 4,
   revalidate: 300,
   validate: (workspace: string, slug: string): [string, string] => [
     parseDataInput(workspaceSlugSchema, workspace),
@@ -143,6 +144,11 @@ export const getProjectTasks = cachedQuery({
         dueDate: true,
         position: true,
         assignee: { select: { name: true } },
+        labelAssignments: {
+          select: {
+            label: { select: { id: true, name: true, color: true } },
+          },
+        },
         dependencies: {
           select: {
             dependsOn: { select: { id: true, title: true, status: true } },
@@ -158,10 +164,26 @@ export const getProjectTasks = cachedQuery({
       priority: t.priority,
       assignee: t.assignee?.name ?? null,
       due: isoDate(t.dueDate),
+      labels: t.labelAssignments.map(({ label }) => label),
       dependencies: t.dependencies.map(({ dependsOn }) => dependsOn),
       position: t.position,
     }));
   },
+});
+
+export const getWorkspaceLabels = cachedQuery({
+  name: "getWorkspaceLabels",
+  revalidate: 300,
+  validate: (workspace: string): [string] => [
+    parseDataInput(workspaceSlugSchema, workspace),
+  ],
+  tags: (workspace: string) => [cacheTags.workspace(workspace)],
+  run: async (workspace: string): Promise<TaskLabel[]> =>
+    db.workspaceLabel.findMany({
+      where: { workspace: { slug: workspace } },
+      orderBy: { name: "asc" },
+      select: { id: true, name: true, color: true },
+    }),
 });
 
 // ---- "slow" widgets (streamed behind <Suspense>) ----

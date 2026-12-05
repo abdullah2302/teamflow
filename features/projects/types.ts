@@ -3,6 +3,22 @@
 export type ProjectStatus = "PLANNING" | "ACTIVE" | "DONE";
 export type TaskStatus = "TODO" | "IN_PROGRESS" | "REVIEW" | "DONE";
 export type TaskPriority = "LOW" | "MEDIUM" | "HIGH";
+export type LabelColor = "VIOLET" | "BLUE" | "LIME" | "AMBER" | "ROSE" | "SLATE";
+
+export interface TaskLabel {
+  id: string;
+  name: string;
+  color: LabelColor;
+}
+
+export const taskLabelColorClass: Record<LabelColor, string> = {
+  VIOLET: "bg-brand/15 text-brand",
+  BLUE: "bg-sky-100 text-sky-800",
+  LIME: "bg-lime text-ink",
+  AMBER: "bg-amber text-ink",
+  ROSE: "bg-rose-100 text-rose-800",
+  SLATE: "bg-slate-200 text-slate-800",
+};
 
 export const projectStatusLabel: Record<ProjectStatus, string> = {
   PLANNING: "Planning",
@@ -45,6 +61,7 @@ export interface TaskItem {
   priority: TaskPriority;
   assignee: string | null;
   due: string | null;
+  labels: TaskLabel[];
   dependencies: { id: string; title: string; status: TaskStatus }[];
   /** Position inside its column; drag and drop saves the order through this. */
   position: number;
@@ -69,6 +86,7 @@ export interface TaskEditValues {
   priority: TaskPriority;
   assigneeId: string; // "" = unassigned
   dueDate: string; // yyyy-mm-dd or ""
+  labelIds: string[];
   dependencyIds: string[];
 }
 

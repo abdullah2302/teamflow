@@ -12,14 +12,16 @@ import { SubmitButton } from "@/features/forms/components/SubmitButton";
 import { initialFormState } from "@/lib/form";
 
 import { createTask } from "../actions";
-import type { TaskItem } from "../types";
+import type { TaskItem, TaskLabel } from "../types";
 import { TaskDependencySelect } from "./TaskDependencySelect";
+import { TaskLabelCheckboxes } from "./TaskLabels";
 
 interface AddTaskFormProps {
   workspace: string;
   projectSlug: string;
   members: { id: string; name: string }[];
   tasks: TaskItem[];
+  labels: TaskLabel[];
 }
 
 export function AddTaskForm({
@@ -27,6 +29,7 @@ export function AddTaskForm({
   projectSlug,
   members,
   tasks,
+  labels,
 }: AddTaskFormProps) {
   const [state, formAction] = useActionState(
     createTask.bind(null, workspace, projectSlug),
@@ -82,6 +85,12 @@ export function AddTaskForm({
         placeholder="Add context, acceptance criteria, or notes"
         defaultValue={v?.description}
         error={state.errors?.description}
+      />
+      <TaskLabelCheckboxes
+        idPrefix={`new-task-${projectSlug}`}
+        labels={labels}
+        selectedIds={v?.labelIds?.split(",").filter(Boolean) ?? []}
+        error={state.errors?.labelIds}
       />
       <TaskDependencySelect
         tasks={tasks}

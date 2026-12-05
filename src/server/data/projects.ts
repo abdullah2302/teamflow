@@ -31,6 +31,53 @@ export async function findWorkspaceIdBySlug(
   });
 }
 
+export async function findWorkspaceLabelByName(
+  workspaceId: string,
+  name: string,
+): Promise<{ id: string } | null> {
+  const input = parseDataInput(
+    z.object({
+      workspaceId: id,
+      name: z.string().trim().min(2).max(32),
+    }),
+    { workspaceId, name },
+  );
+  return db.workspaceLabel.findFirst({
+    where: { workspaceId: input.workspaceId, name: input.name },
+    select: { id: true },
+  });
+}
+
+export async function createWorkspaceLabelRecord(input: {
+  workspaceId: string;
+  name: string;
+  color: "VIOLET" | "BLUE" | "LIME" | "AMBER" | "ROSE" | "SLATE";
+}): Promise<void> {
+  const data = parseDataInput(
+    z.object({
+      workspaceId: id,
+      name: z.string().trim().min(2).max(32),
+      color: z.enum(["VIOLET", "BLUE", "LIME", "AMBER", "ROSE", "SLATE"]),
+    }),
+    input,
+  );
+  await db.workspaceLabel.create({ data });
+}
+
+export async function deleteWorkspaceLabelRecord(
+  workspaceId: string,
+  labelId: string,
+): Promise<boolean> {
+  const input = parseDataInput(z.object({ workspaceId: id, labelId: id }), {
+    workspaceId,
+    labelId,
+  });
+  const deleted = await db.workspaceLabel.deleteMany({
+    where: { id: input.labelId, workspaceId: input.workspaceId },
+  });
+  return deleted.count === 1;
+}
+
 export async function isProjectSlugTaken(
   workspaceId: string,
   slug: string,
@@ -177,6 +224,7 @@ export async function createTaskRecord(input: {
   priority: "LOW" | "MEDIUM" | "HIGH";
   assigneeId: string;
   dueDate: string;
+  labelIds: string[];
   dependencyIds: string[];
 }): Promise<string> {
   const data = parseDataInput(
@@ -187,6 +235,10 @@ export async function createTaskRecord(input: {
       priority: taskPriority,
       assigneeId: z.string().max(191),
       dueDate: dateInput,
+      labelIds: z
+        .array(id)
+        .max(20)
+        .refine((ids) => new Set(ids).size === ids.length),
       dependencyIds,
     }),
     input,
@@ -216,7 +268,36 @@ export async function createTaskRecord(input: {
         })),
       });
     }
+    if (data.labelIds.length > 0) {
+      await tx.taskLabelAssignment.createMany({
+        data: data.labelIds.map((labelId) => ({ taskId: created.id, labelId })),
+      });
+    }
     return created.id;
+  });
+}
+
+export async function findProjectLabelIds(
+  projectId: string,
+  labelIds: string[],
+): Promise<{ id: string }[]> {
+  const data = parseDataInput(
+    z.object({
+      projectId: id,
+      labelIds: z
+        .array(id)
+        .max(20)
+        .refine((ids) => new Set(ids).size === ids.length),
+    }),
+    { projectId, labelIds },
+  );
+  if (data.labelIds.length === 0) return [];
+  return db.workspaceLabel.findMany({
+    where: {
+      id: { in: data.labelIds },
+      workspace: { projects: { some: { id: data.projectId } } },
+    },
+    select: { id: true },
   });
 }
 
@@ -312,6 +393,11 @@ export async function findTaskDetailsRecord(input: {
       position: true,
       createdAt: true,
       assignee: { select: { name: true } },
+      labelAssignments: {
+        select: {
+          label: { select: { id: true, name: true, color: true } },
+        },
+      },
       dependencies: {
         select: {
           dependsOn: { select: { id: true, title: true, status: true } },
@@ -344,6 +430,7 @@ export async function findTaskDetailsRecord(input: {
     priority: task.priority,
     assignee: task.assignee?.name ?? null,
     due: isoDate(task.dueDate),
+    labels: task.labelAssignments.map(({ label }) => label),
     position: task.position,
     dependencies: task.dependencies.map(({ dependsOn }) => dependsOn),
     createdAt: task.createdAt.toISOString(),
@@ -400,6 +487,7 @@ export async function updateTaskRecord(input: {
   priority: "LOW" | "MEDIUM" | "HIGH";
   assigneeId: string;
   dueDate: string;
+  labelIds: string[];
   dependencyIds: string[];
 }): Promise<void> {
   const data = parseDataInput(
@@ -412,6 +500,10 @@ export async function updateTaskRecord(input: {
       priority: taskPriority,
       assigneeId: z.string().max(191),
       dueDate: dateInput,
+      labelIds: z
+        .array(id)
+        .max(20)
+        .refine((ids) => new Set(ids).size === ids.length),
       dependencyIds,
     }),
     input,
@@ -433,11 +525,20 @@ export async function updateTaskRecord(input: {
     if (updated.count !== 1)
       throw new Error("The task no longer exists in this project.");
     await tx.taskDependency.deleteMany({ where: { taskId: data.taskId } });
+    await tx.taskLabelAssignment.deleteMany({ where: { taskId: data.taskId } });
     if (data.dependencyIds.length > 0) {
       await tx.taskDependency.createMany({
         data: data.dependencyIds.map((dependsOnId) => ({
           taskId: data.taskId,
           dependsOnId,
+        })),
+      });
+    }
+    if (data.labelIds.length > 0) {
+      await tx.taskLabelAssignment.createMany({
+        data: data.labelIds.map((labelId) => ({
+          taskId: data.taskId,
+          labelId,
         })),
       });
     }

@@ -55,11 +55,14 @@ import { deleteTask, moveTasks, setTaskStatus, updateTask } from "../actions";
 import { emptyTaskFilters, filterTasks, type TaskFilters } from "../task-filters";
 import { TaskDependencySelect } from "./TaskDependencySelect";
 import { TaskDetailPanel } from "./TaskDetailPanel";
+import { TaskLabelCheckboxes } from "./TaskLabels";
 import {
+  taskLabelColorClass,
   taskStatusLabel,
   taskStatusOrder,
   type TaskEditValues,
   type TaskItem,
+  type TaskLabel,
   type TaskPriority,
 } from "../types";
 
@@ -119,9 +122,16 @@ interface TaskBoardProps {
   workspace: string;
   projectSlug: string;
   members: { id: string; name: string }[];
+  labels: TaskLabel[];
 }
 
-export function TaskBoard({ tasks, workspace, projectSlug, members }: TaskBoardProps) {
+export function TaskBoard({
+  tasks,
+  workspace,
+  projectSlug,
+  members,
+  labels,
+}: TaskBoardProps) {
   const [pending, startTransition] = useTransition();
   const [activeId, setActiveId] = useState<string | null>(null);
   const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
@@ -259,7 +269,7 @@ export function TaskBoard({ tasks, workspace, projectSlug, members }: TaskBoardP
       <div
         role="search"
         aria-label={`Filter ${projectSlug} tasks`}
-        className="border-line bg-surface mb-5 grid gap-3 rounded-xl border p-4 sm:grid-cols-2 xl:grid-cols-5"
+        className="border-line bg-surface mb-5 grid gap-3 rounded-xl border p-4 sm:grid-cols-2 xl:grid-cols-6"
       >
         <div>
           <label htmlFor={`task-search-${projectSlug}`} className="text-sm font-bold">
@@ -341,11 +351,21 @@ export function TaskBoard({ tasks, workspace, projectSlug, members }: TaskBoardP
             { value: "NO_DATE", label: "No due date" },
           ]}
         />
+        <FilterSelect
+          id={`task-label-${projectSlug}`}
+          label="Label"
+          value={filters.labelId}
+          onChange={(value) => setFilters((current) => ({ ...current, labelId: value }))}
+          options={[
+            { value: "", label: "All labels" },
+            ...labels.map((label) => ({ value: label.id, label: label.name })),
+          ]}
+        />
         {filtersActive && (
           <button
             type="button"
             onClick={() => setFilters(emptyTaskFilters)}
-            className="text-brand w-fit text-sm font-bold hover:underline sm:col-span-2 xl:col-span-5"
+            className="text-brand w-fit text-sm font-bold hover:underline sm:col-span-2 xl:col-span-6"
           >
             Clear filters · {matchingTasks.length} matching
           </button>
@@ -365,6 +385,7 @@ export function TaskBoard({ tasks, workspace, projectSlug, members }: TaskBoardP
             allowDrag={!filtersActive}
             filtersActive={filtersActive}
             onOpenDetails={setSelectedTaskId}
+            labelOptions={labels}
           />
         ))}
       </div>
@@ -431,6 +452,7 @@ interface BoardColumnProps {
   allowDrag: boolean;
   filtersActive: boolean;
   onOpenDetails: (taskId: string) => void;
+  labelOptions: TaskLabel[];
 }
 
 function BoardColumn({
@@ -444,6 +466,7 @@ function BoardColumn({
   allowDrag,
   filtersActive,
   onOpenDetails,
+  labelOptions,
 }: BoardColumnProps) {
   const { setNodeRef, isOver } = useDroppable({ id: `col-${status}` });
 
@@ -485,6 +508,7 @@ function BoardColumn({
               allTasks={allTasks}
               allowDrag={allowDrag}
               onOpenDetails={onOpenDetails}
+              labelOptions={labelOptions}
             />
           ))}
           {items.length === 0 && (
@@ -508,6 +532,7 @@ interface SortableTaskProps {
   allTasks: TaskItem[];
   allowDrag: boolean;
   onOpenDetails: (taskId: string) => void;
+  labelOptions: TaskLabel[];
 }
 
 function SortableTask({
@@ -518,6 +543,7 @@ function SortableTask({
   allTasks,
   allowDrag,
   onOpenDetails,
+  labelOptions,
 }: SortableTaskProps) {
   const { attributes, listeners, setNodeRef, transform, transition, isDragging } =
     useSortable({
@@ -606,6 +632,7 @@ function SortableTask({
               projectSlug={projectSlug}
               members={members}
               tasks={allTasks}
+              labelOptions={labelOptions}
             />
           </details>
           <form
@@ -640,6 +667,18 @@ function TaskCardView({ task, dragging }: { task: TaskItem; dragging?: boolean }
       )}
     >
       <p className="text-sm leading-snug font-semibold">{task.title}</p>
+      {task.labels.length > 0 && (
+        <ul className="mt-2 flex flex-wrap gap-1">
+          {task.labels.map((label) => (
+            <li
+              key={label.id}
+              className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${taskLabelColorClass[label.color]}`}
+            >
+              {label.name}
+            </li>
+          ))}
+        </ul>
+      )}
       <div className="mt-3 flex items-center justify-between gap-2">
         <span
           className={cn(
@@ -678,6 +717,7 @@ interface EditTaskDialogProps {
   projectSlug: string;
   members: { id: string; name: string }[];
   tasks: TaskItem[];
+  labelOptions: TaskLabel[];
 }
 
 /** Best-effort prefill: match the assignee by name (the board data carries names). */
@@ -692,6 +732,7 @@ function editValuesOf(
     priority: task.priority,
     assigneeId: assignee?.id ?? "",
     dueDate: task.due ?? "",
+    labelIds: task.labels.map((label) => label.id),
     dependencyIds: (task.dependencies ?? []).map((dependency) => dependency.id),
   };
 }
@@ -702,6 +743,7 @@ function EditTaskDialog({
   projectSlug,
   members,
   tasks,
+  labelOptions,
 }: EditTaskDialogProps) {
   const initial = editValuesOf(task, members);
   const [state, formAction] = useActionState(
@@ -765,6 +807,14 @@ function EditTaskDialog({
           type="date"
           defaultValue={v?.dueDate ?? initial.dueDate}
           error={state.errors?.dueDate}
+        />
+      </div>
+      <div className="mt-3">
+        <TaskLabelCheckboxes
+          idPrefix={`edit-task-${task.id}`}
+          labels={labelOptions}
+          selectedIds={v?.labelIds?.split(",").filter(Boolean) ?? initial.labelIds}
+          error={state.errors?.labelIds}
         />
       </div>
       <div className="mt-3">

@@ -13,6 +13,7 @@ const tasks: TaskItem[] = [
     priority: "HIGH",
     assignee: "Amina",
     due: "2026-12-03",
+    labels: [{ id: "label-bug", name: "Bug", color: "ROSE" }],
     dependencies: [],
     position: 0,
   },
@@ -24,6 +25,7 @@ const tasks: TaskItem[] = [
     priority: "LOW",
     assignee: null,
     due: null,
+    labels: [],
     dependencies: [],
     position: 0,
   },
@@ -35,6 +37,7 @@ const tasks: TaskItem[] = [
     priority: "HIGH",
     assignee: "Amina",
     due: "2026-12-01",
+    labels: [],
     dependencies: [],
     position: 0,
   },
@@ -80,5 +83,14 @@ test("supports filtering unassigned tasks", () => {
       "2026-12-04",
     ).map((task) => task.id),
     ["task-2"],
+  );
+});
+
+test("filters tasks by assigned workspace label", () => {
+  assert.deepEqual(
+    filterTasks(tasks, { ...emptyTaskFilters, labelId: "label-bug" }, "2026-12-04").map(
+      (task) => task.id,
+    ),
+    ["task-1"],
   );
 });

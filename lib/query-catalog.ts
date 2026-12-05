@@ -50,6 +50,15 @@ export const queryCatalog: QueryCatalogEntry[] = [
       "Largest read on the project page; includes dependency links and versions cached data when its shape changes.",
   },
   {
+    name: "getWorkspaceLabels",
+    source: P,
+    layer: "Data Cache",
+    lifetime: "300 s",
+    tags: "ws:<ws>",
+    invalidatedBy: "workspace task label created or deleted",
+    reason: "Reusable colored labels are shared across project task boards.",
+  },
+  {
     name: "getWorkspaceStats",
     source: P,
     layer: "Data Cache",

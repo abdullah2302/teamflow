@@ -11,18 +11,22 @@ import {
   notifyUnblockedTasks,
 } from "@/features/notifications/service";
 import {
+  createWorkspaceLabelRecord,
   createProjectRecord,
   createTaskRecord,
   createTaskCommentRecord,
   createTasksFromActionItems,
   deleteProjectRecord,
   deleteTaskRecord,
+  deleteWorkspaceLabelRecord,
   findMemberIdsInWorkspace,
   findMemberInProjectWorkspace,
   findMemberInWorkspace,
   findProjectDependencyGraph,
+  findProjectLabelIds,
   findProjectScope,
   findWorkspaceIdBySlug,
+  findWorkspaceLabelByName,
   findTaskForDelete,
   findTaskDetailsRecord,
   findTaskForEdit,
@@ -35,7 +39,11 @@ import {
 import { logProjectActivity } from "@/server/data/audit";
 
 import { createsDependencyCycle } from "./dependencies";
-import { invalidateProjectData, invalidateProjectList } from "./invalidate";
+import {
+  invalidateProjectData,
+  invalidateProjectList,
+  invalidateWorkspaceLabels,
+} from "./invalidate";
 import {
   createProjectSchema,
   createTaskSchema,
@@ -44,6 +52,7 @@ import {
   parseMoveColumns,
   taskStatusSchema,
   taskCommentSchema,
+  workspaceLabelSchema,
 } from "./schemas";
 import type { ActionResult, TaskDetails, TaskStatus } from "./types";
 
@@ -83,6 +92,10 @@ async function dependencySelectionError(
 
 function submittedDependencyIds(formData: FormData): unknown[] {
   return formData.getAll("dependencyIds");
+}
+
+function submittedLabelIds(formData: FormData): unknown[] {
+  return formData.getAll("labelIds");
 }
 
 function refreshNotificationCount(workspaceSlug: string): void {
@@ -175,11 +188,16 @@ export async function createTask(
   const access = await requireMember(workspaceSlug); // auth + team membership checked INSIDE the action
   const values = formValues(formData);
   const rawDependencyIds = submittedDependencyIds(formData);
+  const rawLabelIds = submittedLabelIds(formData);
   values.dependencyIds = rawDependencyIds
+    .filter((id): id is string => typeof id === "string")
+    .join(",");
+  values.labelIds = rawLabelIds
     .filter((id): id is string => typeof id === "string")
     .join(",");
   const parsed = createTaskSchema.safeParse({
     ...values,
+    labelIds: rawLabelIds,
     dependencyIds: rawDependencyIds,
   });
   if (!parsed.success)
@@ -188,6 +206,14 @@ export async function createTask(
   const project = await findProjectScope(workspaceSlug, projectSlug);
   if (!project)
     return { status: "error", message: "This project no longer exists.", values };
+
+  const assignedLabels = await findProjectLabelIds(project.id, parsed.data.labelIds);
+  if (assignedLabels.length !== parsed.data.labelIds.length)
+    return {
+      status: "error",
+      errors: { labelIds: "Choose labels from this workspace." },
+      values,
+    };
 
   const { title, priority, assigneeId, dueDate, dependencyIds } = parsed.data;
 
@@ -218,6 +244,7 @@ export async function createTask(
       priority,
       assigneeId,
       dueDate,
+      labelIds: parsed.data.labelIds,
       dependencyIds,
     });
     if (assigneeId)
@@ -362,12 +389,17 @@ export async function updateTask(
   const access = await requireMember(workspaceSlug);
   const values = formValues(formData);
   const rawDependencyIds = submittedDependencyIds(formData);
+  const rawLabelIds = submittedLabelIds(formData);
   values.dependencyIds = rawDependencyIds
+    .filter((id): id is string => typeof id === "string")
+    .join(",");
+  values.labelIds = rawLabelIds
     .filter((id): id is string => typeof id === "string")
     .join(",");
   const parsed = editTaskSchema.safeParse({
     ...values,
     description: values.description ?? "",
+    labelIds: rawLabelIds,
     dependencyIds: rawDependencyIds,
   });
   if (!parsed.success)
@@ -384,6 +416,17 @@ export async function updateTask(
   });
   if (!existing)
     return { status: "error", message: "This task no longer exists.", values };
+
+  const assignedLabels = await findProjectLabelIds(
+    existing.projectId,
+    parsed.data.labelIds,
+  );
+  if (assignedLabels.length !== parsed.data.labelIds.length)
+    return {
+      status: "error",
+      errors: { labelIds: "Choose labels from this workspace." },
+      values,
+    };
 
   const dependencyError = await dependencySelectionError(
     existing.projectId,
@@ -417,6 +460,7 @@ export async function updateTask(
       priority,
       assigneeId,
       dueDate,
+      labelIds: parsed.data.labelIds,
       dependencyIds,
     });
     if (assigneeId && existing.assigneeId !== assigneeId)
@@ -650,5 +694,59 @@ export async function addTaskComment(
     task.id,
   );
   invalidateProjectData(workspaceSlug, projectSlug, "task comment added");
+  return ok;
+}
+
+export async function createWorkspaceLabel(
+  workspaceSlug: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const access = await requireMember(workspaceSlug);
+  const values = formValues(formData);
+  const parsed = workspaceLabelSchema.safeParse(values);
+  if (!parsed.success)
+    return { status: "error", errors: fieldErrors(parsed.error), values };
+
+  const existing = await findWorkspaceLabelByName(access.workspace.id, parsed.data.name);
+  if (existing)
+    return {
+      status: "error",
+      errors: { name: "A label with this name already exists." },
+      values,
+    };
+
+  try {
+    await createWorkspaceLabelRecord({
+      workspaceId: access.workspace.id,
+      ...parsed.data,
+    });
+  } catch (error) {
+    console.error("[createWorkspaceLabel]", error);
+    return {
+      status: "error",
+      message: "Could not create the label. Please try again.",
+      values,
+    };
+  }
+
+  invalidateWorkspaceLabels(workspaceSlug, "workspace task label created");
+  return { status: "success", message: "Label created." };
+}
+
+export async function deleteWorkspaceLabel(
+  workspaceSlug: string,
+  labelId: string,
+): Promise<ActionResult> {
+  const access = await requireMember(workspaceSlug);
+  try {
+    const deleted = await deleteWorkspaceLabelRecord(access.workspace.id, labelId);
+    if (!deleted) return fail("This label no longer exists.");
+  } catch (error) {
+    console.error("[deleteWorkspaceLabel]", error);
+    return fail("Could not delete the label. Please try again.");
+  }
+
+  invalidateWorkspaceLabels(workspaceSlug, "workspace task label deleted");
   return ok;
 }
