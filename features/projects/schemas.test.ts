@@ -2,11 +2,45 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import {
+  createProjectSchema,
   createTaskSchema,
   meetingActionItemsSchema,
+  parseMoveColumns,
   taskCommentSchema,
   workspaceLabelSchema,
 } from "./schemas";
+
+test("trims valid project values and validates required project fields", () => {
+  assert.deepEqual(
+    createProjectSchema.parse({
+      name: "  Website Relaunch ",
+      description: "  Refresh the customer website. ",
+      status: "ACTIVE",
+      dueDate: "2026-12-10",
+      ownerId: "member-1",
+      isPublic: false,
+    }),
+    {
+      name: "Website Relaunch",
+      description: "Refresh the customer website.",
+      status: "ACTIVE",
+      dueDate: "2026-12-10",
+      ownerId: "member-1",
+      isPublic: false,
+    },
+  );
+  assert.equal(
+    createProjectSchema.safeParse({
+      name: "x",
+      description: "",
+      status: "INVALID",
+      dueDate: "not-a-date",
+      ownerId: "",
+      isPublic: false,
+    }).success,
+    false,
+  );
+});
 
 test("accepts manually entered action items with task details", () => {
   const parsed = meetingActionItemsSchema.safeParse([
@@ -19,6 +53,24 @@ test("accepts manually entered action items with task details", () => {
   ]);
 
   assert.equal(parsed.success, true);
+});
+
+test("rejects invalid meeting follow-up dates, priorities, and empty action lists", () => {
+  const actionItem = {
+    title: "Send the revised launch plan",
+    assigneeId: "",
+    dueDate: "2026-12-10",
+    priority: "HIGH",
+  };
+  assert.equal(meetingActionItemsSchema.safeParse([]).success, false);
+  assert.equal(
+    meetingActionItemsSchema.safeParse([{ ...actionItem, dueDate: "tomorrow" }]).success,
+    false,
+  );
+  assert.equal(
+    meetingActionItemsSchema.safeParse([{ ...actionItem, priority: "URGENT" }]).success,
+    false,
+  );
 });
 
 test("trims valid comments and rejects blank or oversized comments", () => {
@@ -73,4 +125,45 @@ test("rejects empty task titles and more than twenty action items", () => {
     ).success,
     false,
   );
+});
+
+test("rejects duplicate task labels and dependencies", () => {
+  const task = {
+    title: "Plan the release",
+    description: "",
+    priority: "MEDIUM",
+    assigneeId: "",
+    dueDate: "",
+    labelIds: ["label-1"],
+    dependencyIds: ["task-1"],
+  };
+  assert.equal(
+    createTaskSchema.safeParse({ ...task, labelIds: ["label-1", "label-1"] }).success,
+    false,
+  );
+  assert.equal(
+    createTaskSchema.safeParse({
+      ...task,
+      dependencyIds: ["task-1", "task-1"],
+    }).success,
+    false,
+  );
+});
+
+test("accepts valid task move payloads and rejects malformed or invalid status data", () => {
+  assert.deepEqual(
+    parseMoveColumns(
+      JSON.stringify([
+        { status: "TODO", ids: ["task-1"] },
+        { status: "DONE", ids: [] },
+      ]),
+    ),
+    [
+      { status: "TODO", ids: ["task-1"] },
+      { status: "DONE", ids: [] },
+    ],
+  );
+  assert.equal(parseMoveColumns("not-json"), null);
+  assert.equal(parseMoveColumns(JSON.stringify([{ status: "BLOCKED", ids: [] }])), null);
+  assert.equal(parseMoveColumns(JSON.stringify([])), null);
 });
