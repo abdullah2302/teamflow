@@ -77,23 +77,23 @@ For each case, mark **Pass**, **Fail**, or **Blocked** and note evidence.
 
 ### D. Projects
 
-| ID       | Steps                                                                                                 | Expected result                                                                                     |
-| -------- | ----------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
-| PROJ-01  | Open Projects and create a project with name, description, owner, status, due date, and visibility.   | Project appears in the list and dashboard; saved values are correct.                                |
-| PROJ-02  | Submit blank/short/long name, over-limit description, invalid date, and missing owner.                | Form rejects invalid values with useful field errors and creates no project.                        |
-| PROJ-03  | Edit project details and refresh.                                                                     | Updated values persist; unrelated projects remain unchanged.                                        |
-| PROJ-04  | Open a project; inspect summary, task counts, activity, and project navigation.                       | Project-specific data matches saved tasks and does not include another project's data.              |
-| PROJ-05  | Open project activity and create/edit/delete tasks.                                                   | Activity entries show the expected actor/action/target; unrelated project activity is unchanged.    |
-| PROJ-06  | Delete a disposable project and verify list, workspace counts, and public index.                      | Project is removed according to confirmation and no stale link or orphan task is exposed.           |
-| PROJ-07  | Create projects with similar names and reserved/demo slugs.                                           | Slugs remain unique; reserved route names do not collide with demo/error routes.                    |
-| DEC-01   | Record a decision with rationale, then refresh and inspect project activity.                          | Decision persists with author/date and is visible only in its project; activity records the change. |
-| DEC-02   | Edit a decision as its author, then sign in as another member and as an admin.                        | Author and admin can edit; another member cannot edit or delete it.                                 |
-| DEC-03   | Delete a decision as its author or admin and try deleting another author's decision as a member.      | Authorized deletion removes the entry; unauthorized deletion is rejected server-side.               |
-| DEC-04   | Submit a decision ID from another project/workspace through a controlled staging request.             | The operation is rejected and the other project's decision remains unchanged.                       |
-| PULSE-01 | Post a weekly pulse with wins, risks, and next focus; reload the project page.                        | One pulse is saved for the current UTC week with author and timestamp.                              |
-| PULSE-02 | Try posting another pulse in the same week as another member, then edit as the original author/admin. | No second pulse is created; only its author or an admin can edit the shared update.                 |
-| PULSE-03 | Edit a previous week's pulse as its author, an admin, and another member.                             | Author/admin edits persist; another member is denied; history stays ordered by week.                |
-| PULSE-04 | Check the weekly label around Sunday/Monday UTC and across a year boundary.                           | The week starts Monday UTC and exactly one update is allowed per project/week.                      |
+| ID       | Steps                                                                                                 | Expected result                                                                                  |
+| -------- | ----------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| PROJ-01  | Open Projects and create a project with name, description, owner, status, due date, and visibility.   | Project appears in the list and dashboard; saved values are correct.                             |
+| PROJ-02  | Submit blank/short/long name, over-limit description, invalid date, and missing owner.                | Form rejects invalid values with useful field errors and creates no project.                     |
+| PROJ-03  | Edit project details and refresh.                                                                     | Updated values persist; unrelated projects remain unchanged.                                     |
+| PROJ-04  | Open a project; inspect summary, task counts, activity, and project navigation.                       | Project-specific data matches saved tasks and does not include another project's data.           |
+| PROJ-05  | Open project activity and create/edit/delete tasks.                                                   | Activity entries show the expected actor/action/target; unrelated project activity is unchanged. |
+| PROJ-06  | Delete a disposable project and verify list, workspace counts, and public index.                      | Project is removed according to confirmation and no stale link or orphan task is exposed.        |
+| PROJ-07  | Create projects with similar names and reserved/demo slugs.                                           | Slugs remain unique; reserved route names do not collide with demo/error routes.                 |
+| DEC-01   | Open the project's Decisions & weekly pulse route, record a decision, then refresh.                   | Decision persists with author/date and is visible only in its project.                           |
+| DEC-02   | Edit a decision as its author, then sign in as another member and as an admin.                        | Author and admin can edit; another member cannot edit or delete it.                              |
+| DEC-03   | Delete a decision as its author or admin and try deleting another author's decision as a member.      | Authorized deletion removes the entry; unauthorized deletion is rejected server-side.            |
+| DEC-04   | Submit a decision ID from another project/workspace through a controlled staging request.             | The operation is rejected and the other project's decision remains unchanged.                    |
+| PULSE-01 | Open the project's Decisions & weekly pulse route; post wins, risks, and next focus; reload.          | One pulse is saved for the current UTC week with author and timestamp.                           |
+| PULSE-02 | Try posting another pulse in the same week as another member, then edit as the original author/admin. | No second pulse is created; only its author or an admin can edit the shared update.              |
+| PULSE-03 | Edit a previous week's pulse as its author, an admin, and another member.                             | Author/admin edits persist; another member is denied; history stays ordered by week.             |
+| PULSE-04 | Check the weekly label around Sunday/Monday UTC and across a year boundary.                           | The week starts Monday UTC and exactly one update is allowed per project/week.                   |
 
 ### E. Tasks, boards, labels, and collaboration
 

@@ -11,18 +11,14 @@ import {
 import { deleteProject } from "@/features/projects/actions";
 import { Icon } from "@/features/icons/Icon";
 import { ProjectAssistantTools } from "@/features/projects/components/ProjectAssistantTools";
-import { ProjectDecisionPulse } from "@/features/projects/components/ProjectDecisionPulse";
 import { ProjectStatsPanel } from "@/features/projects/components/ProjectStatsPanel";
 import { StatsSkeleton } from "@/features/projects/components/StatsSkeleton";
 import {
   getProject,
   getProjectStats,
   getProjectTasks,
-  getProjectDecisions,
-  getProjectPulseUpdates,
 } from "@/features/projects/queries";
 import { progressOf, projectStatusLabel } from "@/features/projects/types";
-import { getWeekStartIso } from "@/features/projects/weekly-pulse";
 import { getMembers } from "@/features/workspaces/data";
 import { createQueryLog } from "@/lib/timing";
 import { requireMember } from "@/lib/auth";
@@ -35,7 +31,7 @@ export const metadata: Metadata = { title: "Project" };
 
 export default async function ProjectPage({ params }: PageProps) {
   const { workspace, projectSlug } = await params;
-  const access = await requireMember(workspace);
+  await requireMember(workspace);
 
   // Demo: this slug always fails so you can see the route-level error boundary.
   if (projectSlug === "crash") {
@@ -51,14 +47,10 @@ export default async function ProjectPage({ params }: PageProps) {
   statsPromise.catch(() => undefined);
 
   // 2) the blocking queries run in parallel
-  const [project, tasks, members, decisions, pulses] = await Promise.all([
+  const [project, tasks, members] = await Promise.all([
     log.run("project", () => getProject(workspace, projectSlug)),
     log.run("tasks + assignees", () => getProjectTasks(workspace, projectSlug)),
     log.run("team members", () => getMembers(workspace)),
-    log.run("project decisions", () => getProjectDecisions(workspace, projectSlug)),
-    log.run("weekly project pulses", () =>
-      getProjectPulseUpdates(workspace, projectSlug),
-    ),
   ]);
   log.summary("blocking queries");
 
@@ -106,6 +98,13 @@ export default async function ProjectPage({ params }: PageProps) {
         View recent changes
         <Icon icon={faArrowRight} className="size-3.5" />
       </Link>
+      <Link
+        href={`/app/${workspace}/projects/${project.slug}/collaboration`}
+        className="border-edge hover:bg-lime hover:text-ink mt-4 ml-2 inline-flex items-center gap-2 rounded-full border-2 px-4 py-1.5 text-sm font-bold"
+      >
+        Decisions &amp; weekly pulse
+        <Icon icon={faArrowRight} className="size-3.5" />
+      </Link>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-[1.4fr_1fr]">
         <div className="sticker p-6">
@@ -135,16 +134,6 @@ export default async function ProjectPage({ params }: PageProps) {
           <ProjectStatsPanel promise={statsPromise} />
         </Suspense>
       </div>
-
-      <ProjectDecisionPulse
-        workspace={workspace}
-        projectSlug={project.slug}
-        decisions={decisions}
-        pulses={pulses}
-        currentWeekStart={getWeekStartIso(new Date())}
-        currentUserId={access.user.id}
-        canManage={access.canManage}
-      />
 
       <ProjectAssistantTools
         workspace={workspace}
