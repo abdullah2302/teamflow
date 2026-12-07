@@ -10,6 +10,8 @@ export const cacheTags = {
   workspace: (ws: string) => `ws:${ws}`,
   projects: (ws: string) => `projects:${ws}`, // project list, list stats, member counts
   project: (ws: string, project: string) => `project:${ws}:${project}`, // ONE project: detail, tasks, stats
+  projectDecisions: (ws: string, project: string) => `project-decisions:${ws}:${project}`,
+  projectPulses: (ws: string, project: string) => `project-pulses:${ws}:${project}`,
   members: (ws: string) => `members:${ws}`,
   activity: (ws: string) => `activity:${ws}`,
   debugClock: "debug-clock",

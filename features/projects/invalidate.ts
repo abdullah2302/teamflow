@@ -30,6 +30,23 @@ export function invalidateWorkspaceLabels(ws: string, reason: string): void {
   revalidatePath(`/app/${ws}/tasks`);
 }
 
+export function invalidateProjectCollaboration(
+  ws: string,
+  project: string,
+  reason: string,
+): void {
+  invalidateTags(
+    [
+      cacheTags.projectDecisions(ws, project),
+      cacheTags.projectPulses(ws, project),
+      cacheTags.activity(ws),
+    ],
+    reason,
+  );
+  revalidatePath(`/app/${ws}/projects/${project}`);
+  revalidatePath(`/app/${ws}/projects/${project}/activity`);
+}
+
 export function invalidateMembers(ws: string, reason: string): void {
   invalidateTags(
     [cacheTags.workspace(ws), cacheTags.members(ws), cacheTags.projects(ws)],

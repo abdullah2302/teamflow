@@ -113,6 +113,28 @@ export interface ProjectDetail {
   due: string | null;
 }
 
+export interface ProjectDecision {
+  id: string;
+  title: string;
+  rationale: string;
+  authorUserId: string;
+  authorName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface ProjectPulse {
+  id: string;
+  weekStart: string;
+  wins: string;
+  risks: string;
+  focus: string;
+  authorUserId: string;
+  authorName: string;
+  createdAt: string;
+  updatedAt: string;
+}
+
 export interface WorkspaceStats {
   projects: number;
   activeProjects: number;

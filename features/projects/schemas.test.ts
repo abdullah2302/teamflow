@@ -6,6 +6,8 @@ import {
   createTaskSchema,
   meetingActionItemsSchema,
   parseMoveColumns,
+  projectDecisionSchema,
+  projectPulseSchema,
   taskCommentSchema,
   workspaceLabelSchema,
 } from "./schemas";
@@ -103,6 +105,57 @@ test("trims workspace label names and accepts only supported colors", () => {
   });
   assert.equal(
     workspaceLabelSchema.safeParse({ name: "x", color: "RED" }).success,
+    false,
+  );
+});
+
+test("validates project decisions and trims the recorded context", () => {
+  assert.deepEqual(
+    projectDecisionSchema.parse({
+      title: "  Use email sign-in ",
+      rationale: "  It keeps onboarding simple for the first release. ",
+    }),
+    {
+      title: "Use email sign-in",
+      rationale: "It keeps onboarding simple for the first release.",
+    },
+  );
+  assert.equal(
+    projectDecisionSchema.safeParse({ title: "No", rationale: "" }).success,
+    false,
+  );
+  assert.equal(
+    projectDecisionSchema.safeParse({
+      title: "x".repeat(161),
+      rationale: "Valid rationale",
+    }).success,
+    false,
+  );
+});
+
+test("requires pulse progress and next focus while allowing an empty risk section", () => {
+  assert.deepEqual(
+    projectPulseSchema.parse({
+      wins: "Released the account settings flow.",
+      risks: "",
+      focus: "Prepare the beta rollout.",
+    }),
+    {
+      wins: "Released the account settings flow.",
+      risks: "",
+      focus: "Prepare the beta rollout.",
+    },
+  );
+  assert.equal(
+    projectPulseSchema.safeParse({ wins: "", risks: "", focus: "" }).success,
+    false,
+  );
+  assert.equal(
+    projectPulseSchema.safeParse({
+      wins: "x".repeat(2001),
+      risks: "",
+      focus: "Prepare the beta rollout.",
+    }).success,
     false,
   );
 });

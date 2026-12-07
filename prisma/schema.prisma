@@ -92,9 +92,11 @@ model Project {
   dueDate     DateTime?
   createdAt   DateTime      @default(now())
 
-  workspace Workspace @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
-  owner     Member    @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: NoAction)
+  workspace Workspace         @relation(fields: [workspaceId], references: [id], onDelete: Cascade)
+  owner     Member            @relation("ProjectOwner", fields: [ownerId], references: [id], onDelete: NoAction)
   tasks     Task[]
+  decisions ProjectDecision[]
+  pulses    ProjectPulse[]
 
   @@unique([workspaceId, slug])
   @@index([workspaceId, status])
@@ -167,6 +169,38 @@ model TaskComment {
   task Task @relation(fields: [taskId], references: [id], onDelete: Cascade)
 
   @@index([taskId, createdAt])
+}
+
+model ProjectDecision {
+  id           String   @id @default(cuid())
+  projectId    String
+  title        String   @db.VarChar(160)
+  rationale    String   @db.Text
+  authorUserId String
+  authorName   String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@index([projectId, createdAt])
+}
+
+model ProjectPulse {
+  id           String   @id @default(cuid())
+  projectId    String
+  weekStart    DateTime @db.Date
+  wins         String   @db.Text
+  risks        String   @db.Text
+  focus        String   @db.Text
+  authorUserId String
+  authorName   String
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  project Project @relation(fields: [projectId], references: [id], onDelete: Cascade)
+
+  @@unique([projectId, weekStart])
 }
 
 model TaskDependency {

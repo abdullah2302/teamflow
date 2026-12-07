@@ -3,6 +3,8 @@ import "server-only";
 export {
   getProject,
   getProjectActivityLog,
+  getProjectDecisions,
+  getProjectPulseUpdates,
   getProjectStats,
   getProjectTasks,
   getProjects,

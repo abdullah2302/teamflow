@@ -5,6 +5,7 @@ import { fieldClass } from "@/lib/ui";
 interface BaseProps {
   label: string;
   name: string;
+  id?: string;
   error?: string;
   hint?: string;
 }
@@ -12,20 +13,21 @@ interface BaseProps {
 function FieldShell({
   label,
   name,
+  id = name,
   error,
   hint,
   children,
 }: BaseProps & { children: ReactNode }) {
   return (
     <div>
-      <label htmlFor={name} className="text-sm font-bold">
+      <label htmlFor={id} className="text-sm font-bold">
         {label}
       </label>
       {children}
       {hint && !error && <p className="text-ink-soft mt-1 text-xs">{hint}</p>}
       {error && (
         <p
-          id={`${name}-error`}
+          id={`${id}-error`}
           role="alert"
           className="mt-1 text-sm font-semibold text-red-500"
         >
@@ -36,9 +38,9 @@ function FieldShell({
   );
 }
 
-const a11y = (name: string, error?: string) => ({
+const a11y = (id: string, error?: string) => ({
   "aria-invalid": error ? true : undefined,
-  "aria-describedby": error ? `${name}-error` : undefined,
+  "aria-describedby": error ? `${id}-error` : undefined,
 });
 
 export function TextField({
@@ -58,7 +60,7 @@ export function TextField({
   return (
     <FieldShell {...base}>
       <input
-        id={base.name}
+        id={base.id ?? base.name}
         name={base.name}
         type={type}
         defaultValue={defaultValue}
@@ -66,7 +68,7 @@ export function TextField({
         required={required}
         autoComplete={autoComplete}
         className={fieldClass}
-        {...a11y(base.name, base.error)}
+        {...a11y(base.id ?? base.name, base.error)}
       />
     </FieldShell>
   );
@@ -75,19 +77,26 @@ export function TextField({
 export function TextAreaField({
   defaultValue,
   placeholder,
+  required,
   rows = 3,
   ...base
-}: BaseProps & { defaultValue?: string; placeholder?: string; rows?: number }) {
+}: BaseProps & {
+  defaultValue?: string;
+  placeholder?: string;
+  required?: boolean;
+  rows?: number;
+}) {
   return (
     <FieldShell {...base}>
       <textarea
-        id={base.name}
+        id={base.id ?? base.name}
         name={base.name}
         rows={rows}
         defaultValue={defaultValue}
         placeholder={placeholder}
+        required={required}
         className={fieldClass}
-        {...a11y(base.name, base.error)}
+        {...a11y(base.id ?? base.name, base.error)}
       />
     </FieldShell>
   );
@@ -101,11 +110,11 @@ export function SelectField({
   return (
     <FieldShell {...base}>
       <select
-        id={base.name}
+        id={base.id ?? base.name}
         name={base.name}
         defaultValue={defaultValue}
         className={fieldClass}
-        {...a11y(base.name, base.error)}
+        {...a11y(base.id ?? base.name, base.error)}
       >
         {options.map((o) => (
           <option key={o.value} value={o.value}>

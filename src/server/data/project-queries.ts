@@ -16,6 +16,8 @@ import {
 import {
   progressOf,
   type ProjectDetail,
+  type ProjectDecision,
+  type ProjectPulse,
   type ProjectStatsData,
   type ProjectSummary,
   type PublicProject,
@@ -167,6 +169,77 @@ export const getProjectTasks = cachedQuery({
       labels: t.labelAssignments.map(({ label }) => label),
       dependencies: t.dependencies.map(({ dependsOn }) => dependsOn),
       position: t.position,
+    }));
+  },
+});
+
+export const getProjectDecisions = cachedQuery({
+  name: "getProjectDecisions",
+  revalidate: 300,
+  validate: (workspace: string, slug: string): [string, string] => [
+    parseDataInput(workspaceSlugSchema, workspace),
+    parseDataInput(projectSlugSchema, slug),
+  ],
+  tags: (workspace: string, slug: string) => [
+    cacheTags.workspace(workspace),
+    cacheTags.projectDecisions(workspace, slug),
+  ],
+  run: async (workspace: string, slug: string): Promise<ProjectDecision[]> => {
+    const rows = await db.projectDecision.findMany({
+      where: { project: { slug, workspace: { slug: workspace } } },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+      select: {
+        id: true,
+        title: true,
+        rationale: true,
+        authorUserId: true,
+        authorName: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    return rows.map((row) => ({
+      ...row,
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
+    }));
+  },
+});
+
+export const getProjectPulseUpdates = cachedQuery({
+  name: "getProjectPulseUpdates",
+  revalidate: 300,
+  validate: (workspace: string, slug: string): [string, string] => [
+    parseDataInput(workspaceSlugSchema, workspace),
+    parseDataInput(projectSlugSchema, slug),
+  ],
+  tags: (workspace: string, slug: string) => [
+    cacheTags.workspace(workspace),
+    cacheTags.projectPulses(workspace, slug),
+  ],
+  run: async (workspace: string, slug: string): Promise<ProjectPulse[]> => {
+    const rows = await db.projectPulse.findMany({
+      where: { project: { slug, workspace: { slug: workspace } } },
+      orderBy: [{ weekStart: "desc" }, { updatedAt: "desc" }],
+      take: 12,
+      select: {
+        id: true,
+        weekStart: true,
+        wins: true,
+        risks: true,
+        focus: true,
+        authorUserId: true,
+        authorName: true,
+        createdAt: true,
+        updatedAt: true,
+      },
+    });
+    return rows.map((row) => ({
+      ...row,
+      weekStart: row.weekStart.toISOString().slice(0, 10),
+      createdAt: row.createdAt.toISOString(),
+      updatedAt: row.updatedAt.toISOString(),
     }));
   },
 });

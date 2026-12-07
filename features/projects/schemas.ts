@@ -33,6 +33,25 @@ export const workspaceLabelSchema = z.object({
   color: z.enum(["VIOLET", "BLUE", "LIME", "AMBER", "ROSE", "SLATE"]),
 });
 
+export const projectDecisionSchema = z.object({
+  title: z
+    .string()
+    .trim()
+    .min(3, "Decision title must be at least 3 characters.")
+    .max(160, "Keep the decision title under 160 characters."),
+  rationale: z
+    .string()
+    .trim()
+    .min(3, "Add context for this decision.")
+    .max(4000, "Keep decision context under 4000 characters."),
+});
+
+export const projectPulseSchema = z.object({
+  wins: z.string().trim().min(1, "Add at least one win or progress update.").max(2000),
+  risks: z.string().trim().max(2000),
+  focus: z.string().trim().min(1, "Add the next week's focus.").max(2000),
+});
+
 export const createProjectSchema = z.object({
   name: z
     .string()
