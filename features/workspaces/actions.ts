@@ -10,6 +10,7 @@ import { slugify } from "@/lib/slug";
 import {
   createWorkspaceMember,
   createWorkspaceRecord,
+  deleteWorkspaceRecord,
   deletePendingWorkspaceMember,
   deleteWorkspaceMember,
   findWorkspaceMember,
@@ -25,6 +26,7 @@ import { sendWorkspaceInvitationEmail } from "./invitation-email";
 import {
   addMemberSchema,
   createWorkspaceSchema,
+  deleteWorkspaceSchema,
   editMemberSchema,
   renameWorkspaceSchema,
 } from "./schemas";
@@ -114,6 +116,51 @@ export async function renameWorkspace(
   );
   invalidateWorkspace(workspaceSlug, "workspace renamed");
   return { status: "success", message: "Workspace name updated." };
+}
+
+export async function deleteWorkspace(
+  workspaceSlug: string,
+  _prev: FormState,
+  formData: FormData,
+): Promise<FormState> {
+  const access = await requireMember(workspaceSlug);
+  const values = formValues(formData);
+  if (access.member.role !== "OWNER")
+    return {
+      status: "error",
+      message: "Only the workspace owner can delete this workspace.",
+      values,
+    };
+
+  const parsed = deleteWorkspaceSchema.safeParse(values);
+  if (!parsed.success)
+    return { status: "error", errors: fieldErrors(parsed.error), values };
+  if (parsed.data.confirmation !== access.workspace.name)
+    return {
+      status: "error",
+      errors: { confirmation: "Type the workspace name exactly as shown." },
+      values,
+    };
+
+  try {
+    const deleted = await deleteWorkspaceRecord(access.workspace.id, workspaceSlug);
+    if (!deleted)
+      return {
+        status: "error",
+        message: "This workspace no longer exists.",
+        values,
+      };
+  } catch (error) {
+    console.error("[deleteWorkspace]", error);
+    return {
+      status: "error",
+      message: "Could not delete the workspace. Please try again.",
+      values,
+    };
+  }
+
+  invalidateWorkspace(workspaceSlug, "workspace deleted");
+  redirect("/app");
 }
 
 export async function addMember(

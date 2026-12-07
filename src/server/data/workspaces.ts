@@ -73,6 +73,25 @@ export async function renameWorkspaceRecord(
   });
 }
 
+export async function deleteWorkspaceRecord(
+  workspaceId: string,
+  workspaceSlug: string,
+): Promise<boolean> {
+  const input = parseDataInput(z.object({ workspaceId: id, workspaceSlug: slug }), {
+    workspaceId,
+    workspaceSlug,
+  });
+  return db.$transaction(async (tx) => {
+    const deleted = await tx.workspace.deleteMany({
+      where: { id: input.workspaceId, slug: input.workspaceSlug },
+    });
+    if (deleted.count !== 1) return false;
+
+    await tx.activityLog.deleteMany({ where: { workspace: input.workspaceSlug } });
+    return true;
+  });
+}
+
 export async function createWorkspaceMember(input: {
   workspaceId: string;
   name: string;

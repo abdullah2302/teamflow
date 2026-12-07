@@ -65,15 +65,16 @@ For each case, mark **Pass**, **Fail**, or **Blocked** and note evidence.
 
 ### C. Workspace and membership
 
-| ID    | Steps                                                                                                                        | Expected result                                                                                                           |
-| ----- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| WS-01 | Create a workspace with valid, blank, too-short, and too-long names.                                                         | Valid workspace is created and appears in the workspace list; invalid names show validation feedback.                     |
-| WS-02 | Rename workspace and refresh the page.                                                                                       | New name persists and appears in the shell, switcher, and relevant workspace pages.                                       |
-| WS-03 | Invite a new email as Member and Admin; inspect the test inbox and accept an invitation.                                     | Invitation email/link works, invitee joins the correct workspace with selected role, and invitation is no longer pending. |
-| WS-04 | Invite malformed email, duplicate existing member, duplicate pending invite, and an email already used in another workspace. | Invalid/duplicate cases receive clear feedback and do not create unintended membership.                                   |
-| WS-05 | Admin edits a member and removes a disposable member.                                                                        | Changes persist, counts update, and removed user loses access to workspace routes.                                        |
-| WS-06 | Regular member opens admin-only member management or audit actions directly.                                                 | Restricted controls/actions are denied server-side, not merely hidden in the UI.                                          |
-| WS-07 | Switch between two workspaces and inspect projects, team, activity, notifications, and settings.                             | Data and actions remain scoped to the selected workspace.                                                                 |
+| ID    | Steps                                                                                                                        | Expected result                                                                                                                |
+| ----- | ---------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------ |
+| WS-01 | Create a workspace with valid, blank, too-short, and too-long names.                                                         | Valid workspace is created and appears in the workspace list; invalid names show validation feedback.                          |
+| WS-02 | Rename workspace and refresh the page.                                                                                       | New name persists and appears in the shell, switcher, and relevant workspace pages.                                            |
+| WS-03 | Invite a new email as Member and Admin; inspect the test inbox and accept an invitation.                                     | Invitation email/link works, invitee joins the correct workspace with selected role, and invitation is no longer pending.      |
+| WS-04 | Invite malformed email, duplicate existing member, duplicate pending invite, and an email already used in another workspace. | Invalid/duplicate cases receive clear feedback and do not create unintended membership.                                        |
+| WS-05 | Admin edits a member and removes a disposable member.                                                                        | Changes persist, counts update, and removed user loses access to workspace routes.                                             |
+| WS-06 | Regular member opens admin-only member management or audit actions directly.                                                 | Restricted controls/actions are denied server-side, not merely hidden in the UI.                                               |
+| WS-07 | Switch between two workspaces and inspect projects, team, activity, notifications, and settings.                             | Data and actions remain scoped to the selected workspace.                                                                      |
+| WS-08 | As owner, delete a disposable workspace after typing its exact name; repeat as an admin/member and with a wrong name.        | Only the owner with exact confirmation can delete; workspace data and its audit history are removed, personal account remains. |
 
 ### D. Projects
 

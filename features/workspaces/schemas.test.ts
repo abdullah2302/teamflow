@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { addMemberSchema, createWorkspaceSchema } from "./schemas";
+import { addMemberSchema, createWorkspaceSchema, deleteWorkspaceSchema } from "./schemas";
 
 test("trims valid workspace names and enforces name limits", () => {
   assert.deepEqual(createWorkspaceSchema.parse({ name: "  Product Team  " }), {
@@ -9,6 +9,13 @@ test("trims valid workspace names and enforces name limits", () => {
   });
   assert.equal(createWorkspaceSchema.safeParse({ name: "x" }).success, false);
   assert.equal(createWorkspaceSchema.safeParse({ name: "x".repeat(61) }).success, false);
+});
+
+test("requires a non-empty workspace name confirmation before deletion", () => {
+  assert.deepEqual(deleteWorkspaceSchema.parse({ confirmation: "  Product Team  " }), {
+    confirmation: "Product Team",
+  });
+  assert.equal(deleteWorkspaceSchema.safeParse({ confirmation: " " }).success, false);
 });
 
 test("normalizes invited member details and accepts supported roles", () => {

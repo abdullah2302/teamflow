@@ -10,6 +10,10 @@ export const createWorkspaceSchema = z.object({
 
 export const renameWorkspaceSchema = createWorkspaceSchema;
 
+export const deleteWorkspaceSchema = z.object({
+  confirmation: z.string().trim().min(1, "Type the workspace name to confirm deletion."),
+});
+
 export const addMemberSchema = z.object({
   name: z
     .string()

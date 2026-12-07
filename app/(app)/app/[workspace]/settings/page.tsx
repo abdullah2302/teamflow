@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 
+import { DeleteWorkspaceForm } from "@/features/workspaces/components/DeleteWorkspaceForm";
 import { RenameWorkspaceForm } from "@/features/workspaces/components/RenameWorkspaceForm";
 import { requireMember } from "@/lib/auth";
 
@@ -47,9 +48,17 @@ export default async function SettingsPage({
       <div className="border-edge mt-6 max-w-xl rounded-2xl border-2 border-dashed p-5">
         <p className="font-display text-lg font-bold">Danger zone</p>
         <p className="text-ink-soft mt-1 text-sm">
-          Deleting a workspace removes all of its projects. This demo build does not
-          delete anything.
+          Permanently deletes this workspace, its members, projects, tasks, labels,
+          notifications, and activity history. This cannot be undone. Your personal
+          account will not be deleted.
         </p>
+        {member.role === "OWNER" ? (
+          <DeleteWorkspaceForm workspace={slug} name={workspace.name} />
+        ) : (
+          <p className="text-ink-soft mt-3 text-sm">
+            Only the workspace owner can delete this workspace.
+          </p>
+        )}
       </div>
     </div>
   );
