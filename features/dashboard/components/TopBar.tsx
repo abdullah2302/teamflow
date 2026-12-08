@@ -50,7 +50,7 @@ export function TopBar({
   ];
 
   return (
-    <header className="border-line bg-paper/90 sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b px-5 backdrop-blur lg:px-8">
+    <header className="border-edge bg-paper/90 sticky top-0 z-20 flex h-16 items-center justify-between gap-4 border-b-2 px-5 backdrop-blur lg:px-8">
       <Breadcrumbs />
 
       <div className="flex items-center gap-2 sm:gap-3">
@@ -58,27 +58,27 @@ export function TopBar({
         <Link
           href={`/app/${workspace.slug}/notifications`}
           aria-label={`Notifications${notificationCount > 0 ? `, ${notificationCount} unread` : ""}`}
-          className="border-line bg-surface hover:bg-brand/10 hover:text-brand relative grid size-10 place-items-center rounded-xl border transition-colors"
+          className="border-edge bg-surface hover:bg-lime hover:text-ink relative grid size-10 place-items-center rounded-xl border-2 transition-colors"
         >
           <Icon icon={faBell} className="size-5" />
           {notificationCount > 0 && (
-            <span className="bg-brand absolute -top-1 -right-1 grid min-h-5 min-w-5 place-items-center rounded-full px-1 text-[10px] font-bold text-white">
+            <span className="bg-brand border-edge absolute -top-1 -right-1 grid min-h-5 min-w-5 place-items-center rounded-full border-2 px-1 text-[10px] font-bold text-white">
               {notificationCount > 99 ? "99+" : notificationCount}
             </span>
           )}
         </Link>
         <ThemeToggle initialTheme={theme} />
         <details className="relative">
-          <summary className="border-line bg-surface flex cursor-pointer list-none items-center gap-2 rounded-xl border px-4 py-2 text-sm font-semibold">
+          <summary className="border-edge bg-surface flex cursor-pointer list-none items-center gap-2 rounded-full border-2 px-4 py-2 text-sm font-bold">
             <span className="bg-signal size-2.5 rounded-full" />
             <span className="max-w-28 truncate">{workspace.name}</span>
           </summary>
-          <ul className="sticker absolute right-0 mt-3 w-60 p-2">
+          <ul className="sticker absolute right-0 mt-3 w-60 p-2 shadow-[3px_3px_0_0_var(--color-edge)]">
             {workspaces.map((w) => (
               <li key={w.slug}>
                 <Link
                   href={`/app/${w.slug}`}
-                  className="hover:bg-brand/10 hover:text-brand block rounded-lg px-3 py-2 text-sm font-medium"
+                  className="hover:bg-lime hover:text-ink block rounded-lg px-3 py-2 text-sm font-medium"
                   aria-current={w.slug === workspace.slug ? "true" : undefined}
                 >
                   {w.name}
@@ -88,17 +88,17 @@ export function TopBar({
                 </Link>
               </li>
             ))}
-            <li className="border-line mt-1 border-t pt-1">
+            <li className="border-line mt-1 border-t-2 pt-1">
               <Link
                 href="/app/new"
-                className="hover:bg-brand/10 hover:text-brand block rounded-lg px-3 py-2 text-sm font-semibold"
+                className="hover:bg-lime hover:text-ink block rounded-lg px-3 py-2 text-sm font-bold"
               >
                 <Icon icon={faPlus} className="mr-1 size-3" />
                 Create a team
               </Link>
               <Link
                 href="/app"
-                className="hover:bg-brand/10 hover:text-brand block rounded-lg px-3 py-2 text-sm font-medium"
+                className="hover:bg-lime hover:text-ink block rounded-lg px-3 py-2 text-sm font-medium"
               >
                 All teams
               </Link>
@@ -108,15 +108,15 @@ export function TopBar({
         <details className="relative">
           <summary
             aria-label="Account menu"
-            className="bg-brand font-display grid size-10 cursor-pointer list-none place-items-center rounded-full text-sm font-bold text-white"
+            className="border-edge bg-lime font-display text-ink grid size-10 cursor-pointer list-none place-items-center rounded-full border-2 text-sm font-extrabold"
           >
             {user.name.charAt(0).toUpperCase()}
           </summary>
-          <div className="sticker absolute right-0 mt-3 w-64 p-2">
+          <div className="sticker absolute right-0 mt-3 w-64 p-2 shadow-[3px_3px_0_0_var(--color-edge)]">
             <p className="truncate px-3 pt-2 text-sm font-bold">{user.name}</p>
             <p className="text-ink-soft truncate px-3 pb-2 text-xs">{user.email}</p>
-            <div className="border-line border-t pt-1">
-              <LogoutButton className="hover:bg-brand/10 hover:text-brand w-full rounded-lg px-3 py-2 text-left text-sm font-semibold" />
+            <div className="border-line border-t-2 pt-1">
+              <LogoutButton className="hover:bg-lime hover:text-ink w-full rounded-lg px-3 py-2 text-left text-sm font-bold" />
             </div>
           </div>
         </details>

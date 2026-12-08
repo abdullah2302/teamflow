@@ -1,7 +1,3 @@
-import { faPlus } from "@fortawesome/free-solid-svg-icons";
-
-import { Icon } from "@/features/icons/Icon";
-
 const faqs = [
   {
     q: "Is there a free plan?",
@@ -45,14 +41,17 @@ export function Faq() {
       </div>
       <div className="space-y-3">
         {faqs.map((f) => (
-          <details key={f.q} className="group sticker px-6 py-4">
+          <details
+            key={f.q}
+            className="group sticker px-6 py-4 shadow-[3px_3px_0_0_var(--color-ink)]"
+          >
             <summary className="font-display flex cursor-pointer list-none items-center justify-between gap-4 text-lg font-bold">
               {f.q}
               <span
                 aria-hidden="true"
-                className="transition-transform group-open:rotate-45"
+                className="text-2xl transition-transform group-open:rotate-45"
               >
-                <Icon icon={faPlus} className="size-4" />
+                +
               </span>
             </summary>
             <p className="text-ink-soft mt-3 leading-relaxed">{f.a}</p>

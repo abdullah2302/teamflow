@@ -1,7 +1,3 @@
-import { faCheck, faXmark } from "@fortawesome/free-solid-svg-icons";
-
-import { Icon } from "@/features/icons/Icon";
-
 const before = [
   "Status lives in chat threads",
   "Three spreadsheets, none up to date",
@@ -32,7 +28,7 @@ export function BeforeAfter() {
                 key={t}
                 className="text-ink-soft decoration-ink/40 flex gap-3 text-lg line-through"
               >
-                <Icon icon={faXmark} className="mt-1 size-4 shrink-0" />
+                <span aria-hidden="true">✕</span>
                 {t}
               </li>
             ))}
@@ -45,8 +41,11 @@ export function BeforeAfter() {
           <ul className="mt-5 space-y-4">
             {after.map((t) => (
               <li key={t} className="flex gap-3 text-lg font-medium">
-                <span className="bg-lime grid size-6 shrink-0 place-items-center rounded-full">
-                  <Icon icon={faCheck} className="size-3" />
+                <span
+                  aria-hidden="true"
+                  className="bg-lime grid size-6 shrink-0 place-items-center rounded-full text-sm font-bold"
+                >
+                  ✓
                 </span>
                 {t}
               </li>

@@ -1,6 +1,3 @@
-import { faArrowRight } from "@fortawesome/free-solid-svg-icons";
-
-import { Icon } from "@/features/icons/Icon";
 import { cn } from "@/lib/cn";
 
 const cases = [
@@ -39,7 +36,7 @@ export function UseCases() {
               <ul className="mt-6 space-y-2 text-sm font-semibold">
                 {c.pts.map((p) => (
                   <li key={p} className="flex gap-2">
-                    <Icon icon={faArrowRight} className="mt-0.5 size-3.5 shrink-0" />
+                    <span aria-hidden="true">→</span>
                     {p}
                   </li>
                 ))}
